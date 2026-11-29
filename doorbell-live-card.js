@@ -55,6 +55,36 @@ function dlResample(input, fromRate, toRate) {
   return output;
 }
 
+const DL_AUDIO_OUTPUT_KEY = "doorbell_live_audio_output_device";
+const DL_MIC_INPUT_KEY = "doorbell_live_mic_input_device";
+
+function dlEscapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[char]);
+}
+
+function dlLoadSetting(key) {
+  try {
+    return localStorage.getItem(key) || "";
+  } catch (_err) {
+    return "";
+  }
+}
+
+function dlSaveSetting(key, value) {
+  try {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+  } catch (_err) {
+    // Ignore private-mode storage failures.
+  }
+}
+
 function dlFindVideo(root) {
   if (!root) return null;
   const direct = root.querySelector?.("video");
@@ -126,15 +156,21 @@ class DoorbellLiveModal extends HTMLElement {
     this._micMeterTimer = null;
     this._talkSessionId = null;
     this._talkSending = false;
+    this._talkRate = 24000;
     this._audioMuted = true;
+    this._audioOutputDeviceId = dlLoadSetting(DL_AUDIO_OUTPUT_KEY);
+    this._micInputDeviceId = dlLoadSetting(DL_MIC_INPUT_KEY);
     this._rendered = false;
+    this._deviceChangeHandler = () => this._refreshDevices();
   }
 
   connectedCallback() {
     if (!this._rendered) this._render();
+    navigator.mediaDevices?.addEventListener?.("devicechange", this._deviceChangeHandler);
   }
 
   disconnectedCallback() {
+    navigator.mediaDevices?.removeEventListener?.("devicechange", this._deviceChangeHandler);
     this._stopTalk({ sendStop: false });
     this._stopMicMeter();
     this._stopAudioMeter();
@@ -146,6 +182,8 @@ class DoorbellLiveModal extends HTMLElement {
     this._hass = hass;
     this._config = config;
     this._audioMuted = config.default_muted !== false;
+    this._audioOutputDeviceId = dlLoadSetting(DL_AUDIO_OUTPUT_KEY);
+    this._micInputDeviceId = dlLoadSetting(DL_MIC_INPUT_KEY);
     this._render();
   }
 
@@ -163,6 +201,8 @@ class DoorbellLiveModal extends HTMLElement {
     document.body.style.overflow = "hidden";
     this._mountStream();
     this._startAudioMeter();
+    this._refreshDevices();
+    this._applyAudioOutput();
     requestAnimationFrame(() => this.shadowRoot.querySelector("#close")?.focus());
   }
 
@@ -287,6 +327,34 @@ class DoorbellLiveModal extends HTMLElement {
           padding: 12px 18px;
           border-top: 1px solid var(--divider-color, rgba(255,255,255,0.12));
         }
+        .device-row {
+          display: flex;
+          gap: 12px;
+          width: 100%;
+        }
+        .device-row label {
+          display: flex;
+          flex: 1;
+          flex-direction: column;
+          gap: 4px;
+          font-size: 11px;
+          text-transform: uppercase;
+          letter-spacing: 0.06em;
+          opacity: 0.82;
+        }
+        select {
+          width: 100%;
+          box-sizing: border-box;
+          padding: 7px 9px;
+          border-radius: 8px;
+          border: 1px solid var(--divider-color, rgba(255,255,255,0.2));
+          background: var(--secondary-background-color, rgba(255,255,255,0.08));
+          color: inherit;
+          font: inherit;
+          font-size: 12px;
+          text-transform: none;
+          letter-spacing: 0;
+        }
         .status { margin-left: auto; font-size: 12px; opacity: 0.8; }
         @media (max-width: 700px) {
           .dialog { width: 100vw; height: 100vh; border-radius: 0; }
@@ -313,6 +381,18 @@ class DoorbellLiveModal extends HTMLElement {
           </div>
         </div>
         <footer>
+          <div class="device-row">
+            <label>Audio output
+              <select id="audio-output" title="Audio output device">
+                <option value="">Default audio output</option>
+              </select>
+            </label>
+            <label>Microphone
+              <select id="mic-input" title="Microphone device">
+                <option value="">Default microphone</option>
+              </select>
+            </label>
+          </div>
           <button id="audio">Audio: off</button>
           <button id="mic-meter">Mic meter: off</button>
           <button id="talk">Talk</button>
@@ -326,6 +406,12 @@ class DoorbellLiveModal extends HTMLElement {
     this.shadowRoot.querySelector("#audio").addEventListener("click", () => this._toggleAudio());
     this.shadowRoot.querySelector("#mic-meter").addEventListener("click", () => this._toggleMicMeter());
     this.shadowRoot.querySelector("#talk").addEventListener("click", () => this._toggleTalk());
+    this.shadowRoot.querySelector("#audio-output").addEventListener("change", (event) => {
+      this._selectAudioOutput(event.target.value);
+    });
+    this.shadowRoot.querySelector("#mic-input").addEventListener("change", (event) => {
+      this._selectMicInput(event.target.value);
+    });
     this.shadowRoot.addEventListener("keydown", (event) => {
       if (event.key === "Escape") this.close();
     });
@@ -363,6 +449,7 @@ class DoorbellLiveModal extends HTMLElement {
         video.controls = true;
         video.play?.().catch(() => {});
         message.style.display = "none";
+        this._applyAudioOutput();
         this._startAudioMeter();
         return;
       }
@@ -374,6 +461,113 @@ class DoorbellLiveModal extends HTMLElement {
       setTimeout(startMeter, 250);
     };
     setTimeout(startMeter, 250);
+  }
+
+  async _refreshDevices() {
+    const media = navigator.mediaDevices;
+    const outputSelect = this.shadowRoot?.querySelector("#audio-output");
+    const inputSelect = this.shadowRoot?.querySelector("#mic-input");
+    if (!outputSelect || !inputSelect) return;
+    if (!media?.enumerateDevices) {
+      outputSelect.disabled = true;
+      inputSelect.disabled = true;
+      outputSelect.innerHTML = '<option value="">Audio output selection unavailable</option>';
+      inputSelect.innerHTML = '<option value="">Microphone selection unavailable</option>';
+      return;
+    }
+    try {
+      const devices = await media.enumerateDevices();
+      this._populateDeviceSelectors(devices);
+    } catch (_err) {
+      outputSelect.disabled = true;
+      inputSelect.disabled = true;
+    }
+  }
+
+  _populateDeviceSelectors(devices) {
+    const outputSelect = this.shadowRoot?.querySelector("#audio-output");
+    const inputSelect = this.shadowRoot?.querySelector("#mic-input");
+    if (!outputSelect || !inputSelect) return;
+
+    const fill = (select, list, selected, defaultLabel) => {
+      const options = [`<option value="">${dlEscapeHtml(defaultLabel)}</option>`];
+      for (const [index, device] of list.entries()) {
+        const label = device.label || `Device ${index + 1}`;
+        options.push(
+          `<option value="${dlEscapeHtml(device.deviceId)}">${dlEscapeHtml(label)}</option>`
+        );
+      }
+      if (selected && !list.some((device) => device.deviceId === selected)) {
+        options.push(
+          `<option value="${dlEscapeHtml(selected)}">Saved device (not available)</option>`
+        );
+      }
+      select.innerHTML = options.join("");
+      select.value = selected || "";
+      select.disabled = false;
+    };
+
+    fill(
+      outputSelect,
+      (devices || []).filter((device) => device.kind === "audiooutput" && device.deviceId),
+      this._audioOutputDeviceId,
+      "Default audio output"
+    );
+    fill(
+      inputSelect,
+      (devices || []).filter((device) => device.kind === "audioinput" && device.deviceId),
+      this._micInputDeviceId,
+      "Default microphone"
+    );
+  }
+
+  async _applyAudioOutput() {
+    const video = this._videoEl || dlFindVideo(this._streamEl?.shadowRoot || this._streamEl);
+    if (!video || typeof video.setSinkId !== "function") return false;
+    try {
+      await video.setSinkId(this._audioOutputDeviceId || "");
+      return true;
+    } catch (err) {
+      this._setStatus(`Audio output failed: ${err.message || err}`);
+      return false;
+    }
+  }
+
+  async _selectAudioOutput(deviceId) {
+    this._audioOutputDeviceId = deviceId || "";
+    dlSaveSetting(DL_AUDIO_OUTPUT_KEY, this._audioOutputDeviceId);
+    if (await this._applyAudioOutput()) {
+      this._setStatus(this._audioOutputDeviceId ? "Audio output changed" : "Default audio output");
+    }
+  }
+
+  async _selectMicInput(deviceId) {
+    this._micInputDeviceId = deviceId || "";
+    dlSaveSetting(DL_MIC_INPUT_KEY, this._micInputDeviceId);
+    const meterWasActive = Boolean(this._micMeterTimer);
+    const talkWasActive = Boolean(this._talkSessionId);
+    if (!meterWasActive && !talkWasActive) {
+      this._setStatus(this._micInputDeviceId ? "Microphone selected" : "Default microphone");
+      return;
+    }
+    try {
+      await this._restartMicAudio({ meterWasActive, talkWasActive });
+      this._setStatus("Microphone changed");
+    } catch (err) {
+      this._setStatus(`Microphone failed: ${err.message || err}`);
+    }
+  }
+
+  async _restartMicAudio({ meterWasActive, talkWasActive }) {
+    this._micProcessor?.disconnect?.();
+    this._micProcessor = null;
+    this._talkContext?.close?.().catch(() => {});
+    this._talkContext = null;
+    this._stopMicMeter();
+    this._stopMicStream();
+    const mic = await this._ensureMicStream();
+    if (meterWasActive) this._startMicMeter();
+    if (talkWasActive) await this._startTalkAudio(mic);
   }
 
   _toggleAudio() {
@@ -437,14 +631,14 @@ class DoorbellLiveModal extends HTMLElement {
 
   async _ensureMicStream() {
     if (this._micStream?.getAudioTracks().length) return this._micStream;
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        channelCount: 1,
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: false,
-      },
-    });
+    const audio = {
+      channelCount: 1,
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: false,
+    };
+    if (this._micInputDeviceId) audio.deviceId = { exact: this._micInputDeviceId };
+    const stream = await navigator.mediaDevices.getUserMedia({ audio });
     this._micStream = stream;
     return stream;
   }
@@ -514,52 +708,56 @@ class DoorbellLiveModal extends HTMLElement {
       return;
     }
 
-    const button = this.shadowRoot.querySelector("#talk");
     try {
       this._setStatus("Starting talkback…");
       const result = await this._send(WS_TALK_START, {});
-      const rate = Number(result.sampling_rate) || 24000;
+      this._talkRate = Number(result.sampling_rate) || 24000;
       const mic = await this._ensureMicStream();
       this._talkSessionId = result.session_id;
+      const button = this.shadowRoot.querySelector("#talk");
       button.textContent = "Stop Talk";
       button.classList.add("active");
       this._setStatus("Speaking through doorbell");
-
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      this._talkContext = new AudioCtx();
-      const source = this._talkContext.createMediaStreamSource(mic);
-      const processor = this._talkContext.createScriptProcessor(4096, 1, 1);
-      this._micProcessor = processor;
-
-      processor.onaudioprocess = (event) => {
-        if (!this._talkSessionId || this._talkSending) return;
-        const input = event.inputBuffer.getChannelData(0);
-        const pcm = dlResample(input, this._talkContext.sampleRate, rate);
-        const int16 = new Int16Array(pcm.length);
-        for (let i = 0; i < pcm.length; i += 1) {
-          const sample = Math.max(-1, Math.min(1, pcm[i]));
-          int16[i] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
-        }
-        const payload = dlBase64(int16);
-        this._talkSending = true;
-        this._send(WS_TALK_CHUNK, {
-          session_id: this._talkSessionId,
-          chunk: payload,
-        })
-          .catch((err) => this._setStatus(`Talkback error: ${err.message || err}`))
-          .finally(() => {
-            this._talkSending = false;
-          });
-      };
-
-      source.connect(processor);
-      processor.connect(this._talkContext.destination);
-      await this._talkContext.resume?.();
+      await this._startTalkAudio(mic);
       if (!this._micMeterTimer) this._startMicMeter();
     } catch (err) {
       this._setStatus(`Talkback failed: ${err.message || err}`);
       if (this._talkSessionId) this._stopTalk({ sendStop: true });
     }
+  }
+
+  async _startTalkAudio(mic) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    this._talkContext = new AudioCtx();
+    const source = this._talkContext.createMediaStreamSource(mic);
+    const processor = this._talkContext.createScriptProcessor(4096, 1, 1);
+    this._micProcessor = processor;
+    const rate = this._talkRate;
+
+    processor.onaudioprocess = (event) => {
+      if (!this._talkSessionId || this._talkSending) return;
+      const input = event.inputBuffer.getChannelData(0);
+      const pcm = dlResample(input, this._talkContext.sampleRate, rate);
+      const int16 = new Int16Array(pcm.length);
+      for (let i = 0; i < pcm.length; i += 1) {
+        const sample = Math.max(-1, Math.min(1, pcm[i]));
+        int16[i] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+      }
+      const payload = dlBase64(int16);
+      this._talkSending = true;
+      this._send(WS_TALK_CHUNK, {
+        session_id: this._talkSessionId,
+        chunk: payload,
+      })
+        .catch((err) => this._setStatus(`Talkback error: ${err.message || err}`))
+        .finally(() => {
+          this._talkSending = false;
+        });
+    };
+
+    source.connect(processor);
+    processor.connect(this._talkContext.destination);
+    await this._talkContext.resume?.();
   }
 
   _stopTalk({ sendStop = true } = {}) {

@@ -10,6 +10,7 @@ Features:
 - Home Assistant camera stream with audio when available
 - talkback through the companion HA integration
 - audio and mic meters
+- audio output and microphone device selectors that remember the last choice in browser local storage
 
 ## Install with HACS
 
@@ -39,18 +40,20 @@ Older HACS installs may also use:
 
 ```yaml
 type: custom:doorbell-live-card
-camera_entity: camera.front_door_high
+camera_entity: camera.front_door
 title: Front Door
-target_id: front-door-main
-target_name: Main doorbell browser
+target_id: doorbell-browser
+target_name: Doorbell browser
 default_muted: true
 show_meters: true
 ```
 
 The integration repository is required for WebSocket commands, talkback, and client registration.
 
+Audio output and microphone selection is available inside the doorbell modal. The selected devices are saved in browser local storage and restored on the next modal open. Device lists refresh automatically when a device is connected or removed.
+
 ## Compatibility
 
-Use card release `v1.1.0` with integration release `v1.1.0` or newer. The card code is unchanged from `v1.0.0`; the new tag tracks the integration release that added simple UniFi Protect mode.
+Use card release `v1.1.3` or newer with integration release `v1.1.0` or newer. Audio device switching requires a browser that supports `enumerateDevices()`, `getUserMedia()`, and `HTMLMediaElement.setSinkId()`.
 
 See [CHANGELOG.md](CHANGELOG.md).
