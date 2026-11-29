@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.11
+
+- Removed the Settings link and panel; meters are always on.
+- Halved the meter ring thickness.
+- Fixed the audio meter following the live WebRTC video player instead of a stale HLS player, so the green ring now tracks doorbell audio.
+- Mic ring follows talkback; speaker ring follows live doorbell audio.
+
 ## 1.1.10
 
 - The meter border is now always visible as a thin 2px ring around the speaker and mic controls, even before audio meters are enabled.

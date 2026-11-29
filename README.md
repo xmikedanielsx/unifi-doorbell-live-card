@@ -10,19 +10,14 @@ Features:
 - auto-open only on explicitly registered client IDs
 - Home Assistant camera stream with audio when available
 - talkback through the companion HA integration
-- audio and mic levels shown as green rings around the circular speaker and mic controls
+- live doorbell audio level shown as a thin ring around the speaker control
+- mic ring follows the microphone while talkback is active
 - iOS-style controls that fade out when idle; hover on desktop, tap the video on touch screens
 - microphone and speaker selectors with per-device choices remembered in browser local storage
 
-## Install with HACS
+## Install
 
-1. In HACS, open **Frontend** (or **Dashboard**).
-2. Use the three-dot menu and choose **Custom repositories**.
-3. Add `xmikedanielsx/unifi-doorbell-live-card` with category **Dashboard/Plugin**.
-4. Install the repository.
-5. Reload the browser.
-
-Newer Home Assistant versions may call HACS **Settings -> Marketplace** and offer **Add from link**. The same repository URL applies.
+Follow the [step-by-step HACS install guide](https://github.com/xmikedanielsx/unifi-doorbell-live/blob/main/INSTALL.md). It covers both repositories and both Simple and Standalone modes.
 
 ## Dashboard resource
 
@@ -53,10 +48,6 @@ The integration repository is required for WebSocket commands, talkback, and cli
 
 Microphone and speaker selection is available in the doorbell modal. Choices are saved in that browser/device's local storage, so a kitchen tablet, a MacBook browser, and other registered clients keep separate settings. Storage keys are scoped by `target_id` (or the Browser Mod browser ID when `target_id` is absent), and device lists refresh automatically when devices are connected or removed.
 
-The modal uses a full-bleed stream with the camera title, `Live` badge, and **Settings** link on the upper left, and the mic and speaker selectors on the upper right. Controls fade out like FaceTime: they appear on mouse movement on desktop, and the first tap on the video reveals them on touch screens (tap again to hide). The compact bottom bar has only a speaker button (speaker icon when on, crossed-out speaker when off), a mic button (white mic when talking, crossed-out red mic when idle), and a red close button, with no status text. The speaker and mic controls have a thin 2px border at all times; green level fill is off by default and can be enabled from the **Settings** link. Tapping the inline preview always opens the modal with audio on and the mic off; `default_muted` still applies to opens triggered by doorbell events or notification links.
-
-## Compatibility
-
-Use card release `v1.1.10` or newer with integration release `v1.1.0` or newer. Audio device switching requires a browser that supports `enumerateDevices()`, `getUserMedia()`, and `HTMLMediaElement.setSinkId()`.
+The modal uses a full-bleed stream with the camera title and `Live` badge on the upper left, and the mic and speaker selectors on the upper right. Controls fade out like FaceTime: they appear on mouse movement on desktop, and the first tap on the video reveals them on touch screens (tap again to hide). The compact bottom bar has only a speaker button (speaker icon when on, crossed-out speaker when off), a mic button (white mic when talking, crossed-out red mic when idle), and a red close button. The speaker and mic controls have a thin ring; it fills green with the live doorbell audio level, and the mic ring follows talkback. Tapping the inline preview always opens the modal with audio on and the mic off; `default_muted` still applies to opens triggered by doorbell events or notification links.
 
 See [CHANGELOG.md](CHANGELOG.md).
