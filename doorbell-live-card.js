@@ -1423,7 +1423,20 @@ class DoorbellLiveCard extends HTMLElement {
     );
     if (ring || (doorbell && doorbell !== "0")) {
       setTimeout(
-        () => this._open("notification", { entryFilter, cameraFilter, autoReturn, autoReturnSeconds, autoReturnNoPush: autoReturn }),
+        () => {
+          this._open("notification", { entryFilter, cameraFilter, autoReturn, autoReturnSeconds, autoReturnNoPush: autoReturn });
+          // Browser Mod pushes arrive on a fresh page, before any card could
+          // subscribe to the doorbell event. Play the uploaded sound here too.
+          const soundUrl = params.get("target_sound_url") || "";
+          if (soundUrl) {
+            const eventId = params.get("event_id") || "";
+            const lastPlayed = String(window.doorbellLiveLastSoundEvent || "");
+            if (!eventId || eventId !== lastPlayed) {
+              if (eventId) window.doorbellLiveLastSoundEvent = eventId;
+              dlPlayTargetSound(soundUrl, params.get("target_sound_volume"));
+            }
+          }
+        },
         80,
       );
     }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- Browser Mod push URLs now carry `event_id`, `target_sound_url`, and `target_sound_volume`, so uploaded target sounds play on the pushed browser too.
+- Corrected the Browser Mod automation event trigger to `doorbell_live_unifi_doorbell` (the event the integration actually fires).
+- Documented that microphone and speaker selection requires HTTPS.
+
 ## 1.2.9
 
 - URL arguments (`doorbell`, `entry_id`, `camera_entity`, `auto_return`) are now handled before event subscriptions, so Browser Mod push opens the modal on non-admin browsers too.

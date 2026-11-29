@@ -78,21 +78,23 @@ Home Assistant only lets admin users subscribe to custom events. A non-admin tab
 alias: Doorbell - push to auto dashboard
 trigger:
   - platform: event
-    event_type: doorbell_live.unifi_protect_doorbell
+    event_type: doorbell_live_unifi_doorbell
 action:
   - service: browser_mod.navigate
     data:
       browser_id:
         - YOUR_BROWSER_MOD_DEVICE_ID
       path: >-
-        /unifi-doorbells/live?doorbell=1&auto_return=1&entry_id={{ trigger.event.data.entry_id }}&camera_entity={{ trigger.event.data.camera_entity | urlencode }}
+        /unifi-doorbells/live?doorbell=1&auto_return=1&entry_id={{ trigger.event.data.entry_id }}&camera_entity={{ trigger.event.data.camera_entity | urlencode }}&event_id={{ trigger.event.data.event_id }}&target_sound_url={{ trigger.event.data.target_sound_url | urlencode }}&target_sound_volume={{ trigger.event.data.target_sound_volume }}
 ```
 
 The card reads `doorbell=1` on arrival and opens the modal. `auto_return=1` makes this a timed push instead of an untimed notification tap. `entry_id` and `camera_entity` make only the matching card open when the dashboard contains several doorbells. The no-interaction timeout then returns the browser to the dashboard it was on before the ring. The helper dashboard stays hidden from the sidebar with `show_in_sidebar: false`; direct URL navigation still works.
 
-Keep the device ID in the integration's `auto_open_targets` as well if you want uploaded target sounds on pushed opens. The Browser Mod automation itself does not use that allowlist.
+The `event_id`, `target_sound_url`, and `target_sound_volume` arguments carry the uploaded target sound to a browser that was on another dashboard. Keep the device ID in the integration's `auto_open_targets` as well, so the integration includes the sound for that target. The Browser Mod automation itself does not use that allowlist.
 
-The target sound is configured and uploaded in the integration options. Browsers may require one prior tap or click on the dashboard before they allow unmuted playback.
+The target sound is configured and uploaded in the integration options. Browsers may require one prior tap or click on the dashboard before they allow unmuted playback; if playback is blocked, the card retries on the first interaction.
+
+Microphone and speaker selection needs a secure context. If the tablet opens Home Assistant over plain HTTP (for example a direct internal IP), `navigator.mediaDevices` is unavailable and the dropdowns show "unavailable". Use an HTTPS URL in the companion app for talkback.
 
 The integration repository is required for WebSocket commands, talkback, and client registration.
 
