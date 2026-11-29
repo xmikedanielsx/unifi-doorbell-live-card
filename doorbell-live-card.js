@@ -5,6 +5,9 @@ const WS_REGISTER_CLIENT = "doorbell_live/register_client";
 const WS_TALK_START = "doorbell_live/talk_start";
 const WS_TALK_CHUNK = "doorbell_live/talk_chunk";
 const WS_TALK_STOP = "doorbell_live/talk_stop";
+const DL_DEFAULT_AUTO_RETURN_SECONDS = 30;
+const DL_MAX_AUTO_RETURN_SECONDS = 600;
+const DL_AUTO_RETURN_EVENTS = ["pointerdown", "keydown", "touchend", "wheel"];
 
 function dlClientId(config = {}) {
   if (config.target_id) return String(config.target_id);
@@ -225,6 +228,18 @@ function dlSaveSetting(key, value) {
   }
 }
 
+// Local card config wins over the event/hub config so one kitchen tablet can
+// keep the modal open while other allowlisted targets return automatically.
+function dlAutoReturnSeconds(...values) {
+  for (const value of values) {
+    if (value === undefined || value === null || value === "") continue;
+    const seconds = Number(value);
+    if (!Number.isFinite(seconds) || seconds < 0) continue;
+    return Math.min(DL_MAX_AUTO_RETURN_SECONDS, Math.round(seconds));
+  }
+  return DL_DEFAULT_AUTO_RETURN_SECONDS;
+}
+
 function dlFindVideo(root) {
   if (!root) return null;
   const direct = root.querySelector?.("video");
@@ -306,6 +321,10 @@ class DoorbellLiveModal extends HTMLElement {
     this._controlsVisible = false;
     this._controlsTimer = null;
     this._rendered = false;
+    this._autoReturnTimer = null;
+    this._autoReturnHandler = null;
+    this._autoReturnActive = false;
+    this._autoReturnCanGoBack = false;
     this._deviceChangeHandler = () => this._refreshDevices();
   }
 
@@ -315,6 +334,7 @@ class DoorbellLiveModal extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._clearAutoReturnSession();
     navigator.mediaDevices?.removeEventListener?.("devicechange", this._deviceChangeHandler);
     this._stopTalk({ sendStop: false });
     this._stopMicMeter();
@@ -374,7 +394,7 @@ class DoorbellLiveModal extends HTMLElement {
     this._syncControls();
   }
 
-  open() {
+  open(options = {}) {
     this.style.display = "flex";
     document.body.style.overflow = "hidden";
     this._mountStream();
@@ -384,9 +404,91 @@ class DoorbellLiveModal extends HTMLElement {
     this._applyAudioOutput();
     this._syncControls();
     this._showControls();
+
+    if (options.autoReturn) {
+      this._startAutoReturn(options.autoReturnSeconds);
+    } else {
+      this._clearAutoReturnSession();
+    }
+  }
+
+  // An auto-opened target always returns to the page it came from when the
+  // modal closes. Interaction only cancels the no-interaction timer; it does
+  // not cancel the return-on-close behavior.
+  _startAutoReturn(seconds) {
+    const value = dlAutoReturnSeconds(seconds);
+    this._pauseAutoReturn();
+
+    if (!this._autoReturnActive) {
+      try {
+        const canGoBack = history.length > 1;
+        history.pushState(
+          { ...(history.state || {}), doorbell_live_auto_return: true },
+          "",
+          window.location.href,
+        );
+        this._autoReturnActive = true;
+        this._autoReturnCanGoBack = canGoBack;
+      } catch (_err) {
+        this._autoReturnActive = false;
+        this._autoReturnCanGoBack = false;
+      }
+    }
+
+    // A zero delay disables the automatic timeout, not the return on close.
+    if (value <= 0) return;
+
+    this._autoReturnHandler = () => this._pauseAutoReturn();
+    for (const type of DL_AUTO_RETURN_EVENTS) {
+      document.addEventListener(type, this._autoReturnHandler, {
+        capture: true,
+        passive: true,
+      });
+    }
+    this._autoReturnTimer = setTimeout(
+      () => this._finishAutoReturn(),
+      value * 1000,
+    );
+  }
+
+  _pauseAutoReturn() {
+    if (this._autoReturnTimer) clearTimeout(this._autoReturnTimer);
+    this._autoReturnTimer = null;
+    if (this._autoReturnHandler) {
+      for (const type of DL_AUTO_RETURN_EVENTS) {
+        document.removeEventListener(type, this._autoReturnHandler, {
+          capture: true,
+        });
+      }
+      this._autoReturnHandler = null;
+    }
+  }
+
+  _clearAutoReturnSession() {
+    this._pauseAutoReturn();
+    if (this._autoReturnActive) {
+      try {
+        const state = { ...(history.state || {}) };
+        if (state.doorbell_live_auto_return) {
+          delete state.doorbell_live_auto_return;
+          history.replaceState(state, "", window.location.href);
+        }
+      } catch (_err) {
+        // Keep the modal usable if history is unavailable.
+      }
+    }
+    this._autoReturnActive = false;
+    this._autoReturnCanGoBack = false;
+  }
+
+  _finishAutoReturn() {
+    this.close();
   }
 
   close() {
+    const shouldReturn = this._autoReturnActive;
+    const canGoBack = this._autoReturnCanGoBack;
+    this._clearAutoReturnSession();
     this._clearControlsTimer();
     this._stopTalk({ sendStop: true });
     this._stopMicMeter();
@@ -403,6 +505,13 @@ class DoorbellLiveModal extends HTMLElement {
     this.style.display = "none";
     document.body.style.overflow = "";
     this._removeQueryFlag();
+    if (shouldReturn && canGoBack) {
+      try {
+        history.back();
+      } catch (_err) {
+        // The modal is already closed; staying on the dashboard is safe.
+      }
+    }
   }
 
   _clearControlsTimer() {
@@ -1162,6 +1271,7 @@ class DoorbellLiveCard extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._config = {};
+    this._localConfig = {};
     this._hass = null;
     this._subscribed = null;
     this._registered = false;
@@ -1173,6 +1283,7 @@ class DoorbellLiveCard extends HTMLElement {
     if (!config || !config.camera_entity) {
       throw new Error("doorbell-live-card requires camera_entity");
     }
+    this._localConfig = { ...config };
     this._config = {
       title: "Doorbell",
       target_name: "This browser",
@@ -1299,7 +1410,12 @@ class DoorbellLiveCard extends HTMLElement {
     const match = targets.includes("*") || ids.some((id) => targets.includes(id));
     if (!match) return;
 
-    this._open(data.source || "event");
+    const autoReturnSeconds = dlAutoReturnSeconds(
+      this._localConfig.auto_open_return_seconds,
+      data.auto_open_return_seconds,
+      this._config.auto_open_return_seconds,
+    );
+    this._open("event", { autoReturnSeconds });
 
     const soundUrl = String(data.target_sound_url || "");
     if (soundUrl) {
@@ -1317,13 +1433,16 @@ class DoorbellLiveCard extends HTMLElement {
     if (data.state === "talking" || data.state === "idle") return;
   }
 
-  _open(reason) {
+  _open(reason, options = {}) {
     window.doorbellLiveModal?.configure(window.doorbellLiveModal._card || this, this._hass, this._config);
     window.doorbellLiveModal._card = this;
     if (reason === "preview" || reason === "manual") {
       window.doorbellLiveModal?.prepareCardOpen();
     }
-    window.doorbellLiveModal.open();
+    window.doorbellLiveModal.open({
+      autoReturn: reason === "event",
+      autoReturnSeconds: options.autoReturnSeconds,
+    });
     this._setStatus(`Opened by ${reason}`);
   }
 
@@ -1438,6 +1557,8 @@ class DoorbellLiveCardEditor extends HTMLElement {
       <input data-key="target_id" value="${config.target_id || ""}">
       <label>Target name</label>
       <input data-key="target_name" value="${config.target_name || ""}">
+      <label>Auto-open timeout with no interaction (seconds, 0 = no timeout)</label>
+      <input data-key="auto_open_return_seconds" type="number" min="0" max="600" step="5" value="${config.auto_open_return_seconds ?? ""}">
     `;
     this.shadowRoot.querySelectorAll("input").forEach((input) => {
       input.addEventListener("change", () => this._changed(input.dataset.key, input.value.trim()));

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2
+
+- Auto-opened modals on allowlisted targets now return to the previous page when closed, whether or not the user interacted.
+- Added an interaction-aware timeout: with no tap, key press, or scroll, the modal closes and returns automatically. The hub default is 30 seconds, and cards can override it with `auto_open_return_seconds`.
+- Manual previews and notification taps keep their existing behavior.
+
 ## 1.2.1
 
 - Fixed the opened modal being pinned to the upper left: the overlay now uses flex centering, so the video dialog is centered in the viewport.

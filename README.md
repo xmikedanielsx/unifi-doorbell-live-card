@@ -8,6 +8,7 @@ Features:
 - tap the preview to open a `92vw x 86vh` modal with audio on and the mic off
 - notification deep links with `?doorbell=1` (`?ring=1` alias retained)
 - auto-open only on explicitly registered client IDs
+- auto-opened modals return to the previous page on close, with an optional no-interaction timeout
 - uploaded target-sound MP3 playback on allowlisted auto-open browsers
 - multi-doorbell event routing with `entry_id` or `camera_entity`
 - Home Assistant camera stream with audio when available
@@ -44,6 +45,7 @@ title: Front Door
 target_id: doorbell-browser
 target_name: Doorbell browser
 default_muted: true
+auto_open_return_seconds: 30
 ```
 
 With multiple doorbells, add the hub ID so this card only reacts to its own events:
@@ -56,6 +58,8 @@ title: Front Door
 target_id: doorbell-browser
 default_muted: true
 ```
+
+`auto_open_return_seconds` is optional. When a doorbell event auto-opens the card on an allowlisted target, no tap, key press, or scroll for that many seconds closes the modal and returns to the page it came from. Interaction cancels only the timeout; closing the auto-opened modal still returns. Set it to `0` to disable the timeout. Manual preview opens and notification taps keep their existing behavior. The integration can also set a hub-wide default.
 
 The target sound is configured and uploaded in the integration options. Browsers may require one prior tap or click on the dashboard before they allow unmuted playback.
 
