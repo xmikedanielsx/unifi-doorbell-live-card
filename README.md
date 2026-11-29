@@ -21,7 +21,7 @@ Features:
 
 ## Install
 
-Follow the [step-by-step HACS install guide](https://github.com/xmikedanielsx/unifi-doorbell-live/blob/main/INSTALL.md). It covers both repositories and both Simple and Standalone modes.
+Follow the [step-by-step HACS install guide](https://github.com/xmikedanielsx/unifi-doorbell-live/blob/main/INSTALL.md). It covers both repositories, Browser Mod, both Simple and Standalone modes, and [clean uninstallation](https://github.com/xmikedanielsx/unifi-doorbell-live/blob/main/INSTALL.md#uninstall--clean-removal).
 
 ## Dashboard resource
 
