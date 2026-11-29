@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+
+- Added browser playback for the integration's uploaded target-sound MP3 on allowlisted auto-open targets.
+- Added doorbell event filtering by `entry_id` or `camera_entity` for multiple doorbells.
+- Routed WebSocket config, registration, and talkback commands by `entry_id`/`camera_entity`.
+- Optional `entry_id` field in the card editor.
+- Deduplicated target-sound playback when several cards share one dashboard.
+
 ## 1.1.12
 
 - Keep retrying the audio meter when HA starts with a silent HLS video and swaps to the WebRTC player with audio, so the speaker ring always attaches to the live audio track.

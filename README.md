@@ -8,6 +8,8 @@ Features:
 - tap the preview to open a `92vw x 86vh` modal with audio on and the mic off
 - notification deep links with `?doorbell=1` (`?ring=1` alias retained)
 - auto-open only on explicitly registered client IDs
+- uploaded target-sound MP3 playback on allowlisted auto-open browsers
+- multi-doorbell event routing with `entry_id` or `camera_entity`
 - Home Assistant camera stream with audio when available
 - talkback through the companion HA integration
 - live doorbell audio level shown as a thin ring around the speaker control
@@ -43,6 +45,19 @@ target_id: doorbell-browser
 target_name: Doorbell browser
 default_muted: true
 ```
+
+With multiple doorbells, add the hub ID so this card only reacts to its own events:
+
+```yaml
+type: custom:doorbell-live-card
+entry_id: your-entry-id-here
+camera_entity: camera.front_door
+title: Front Door
+target_id: doorbell-browser
+default_muted: true
+```
+
+The target sound is configured and uploaded in the integration options. Browsers may require one prior tap or click on the dashboard before they allow unmuted playback.
 
 The integration repository is required for WebSocket commands, talkback, and client registration.
 

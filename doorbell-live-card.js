@@ -55,6 +55,119 @@ function dlResample(input, fromRate, toRate) {
   return output;
 }
 
+// Target sounds are decoded once and played through an AudioContext. Browsers
+// usually require one prior tap/click before they allow unmuted playback; the
+// gesture unlock below resumes the context and plays anything queued by a ring.
+const DL_SOUND_BUFFERS = new Map();
+let dlSoundContext = null;
+let dlPendingTargetSound = null;
+let dlSoundUnlockInstalled = false;
+
+function dlNormalizeVolume(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return 0.8;
+  return Math.min(1, Math.max(0, number));
+}
+
+function dlSoundContextGet() {
+  if (dlSoundContext) return dlSoundContext;
+  const Ctor = window.AudioContext || window.webkitAudioContext;
+  if (!Ctor) return null;
+  dlSoundContext = new Ctor();
+  return dlSoundContext;
+}
+
+async function dlUnlockSound() {
+  const ctx = dlSoundContextGet();
+  if (!ctx) return;
+  try {
+    await ctx.resume();
+  } catch (_err) {
+    // Wait for another gesture.
+  }
+  if (ctx.state !== "running") return;
+
+  const silent = ctx.createBuffer(1, 1, ctx.sampleRate);
+  const source = ctx.createBufferSource();
+  source.buffer = silent;
+  source.connect(ctx.destination);
+  source.start(0);
+
+  const pending = dlPendingTargetSound;
+  dlPendingTargetSound = null;
+  if (pending) dlPlayTargetSound(pending.url, pending.volume);
+}
+
+function dlInstallSoundUnlock() {
+  if (dlSoundUnlockInstalled) return;
+  dlSoundUnlockInstalled = true;
+  const handler = () => dlUnlockSound();
+  for (const type of ["pointerdown", "keydown", "touchend"]) {
+    document.addEventListener(type, handler, { capture: true, passive: true });
+  }
+}
+
+function dlQueueTargetSound(url, volume) {
+  dlPendingTargetSound = { url, volume: dlNormalizeVolume(volume) };
+}
+
+async function dlPlayTargetSound(url, volume) {
+  const value = String(url || "").trim();
+  if (!value) return;
+  let resolved = value;
+  try {
+    resolved = new URL(value, window.location.href).toString();
+  } catch (_err) {
+    // Use the value as-is if URL parsing is unavailable.
+  }
+
+  const ctx = dlSoundContextGet();
+  if (!ctx) {
+    const audio = new Audio(resolved);
+    audio.volume = dlNormalizeVolume(volume);
+    audio.play().catch(() => dlQueueTargetSound(resolved, volume));
+    return;
+  }
+
+  if (ctx.state !== "running") {
+    try {
+      await ctx.resume();
+    } catch (_err) {
+      // The first user gesture will retry this sound.
+    }
+  }
+  if (ctx.state !== "running") {
+    dlQueueTargetSound(resolved, volume);
+    return;
+  }
+
+  try {
+    let buffer = DL_SOUND_BUFFERS.get(resolved);
+    if (!buffer) {
+      const response = await fetch(resolved, {
+        credentials: "same-origin",
+        cache: "force-cache",
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      DL_SOUND_BUFFERS.set(resolved, buffer);
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.value = dlNormalizeVolume(volume);
+    source.connect(gain);
+    gain.connect(ctx.destination);
+    source.start(0);
+  } catch (_err) {
+    const audio = new Audio(resolved);
+    audio.volume = dlNormalizeVolume(volume);
+    audio.play().catch(() => dlQueueTargetSound(resolved, volume));
+  }
+}
+
+dlInstallSoundUnlock();
+
 const DL_AUDIO_OUTPUT_KEY = "doorbell_live_audio_output_device";
 const DL_MIC_INPUT_KEY = "doorbell_live_mic_input_device";
 
@@ -1024,7 +1137,14 @@ class DoorbellLiveModal extends HTMLElement {
     if (!this._hass?.connection?.sendMessagePromise) {
       return Promise.reject(new Error("Home Assistant WebSocket is unavailable"));
     }
-    return this._hass.connection.sendMessagePromise({ type, ...data });
+    const routed = { ...data };
+    if (this._config?.entry_id && !routed.entry_id) {
+      routed.entry_id = this._config.entry_id;
+    }
+    if (this._config?.camera_entity && !routed.camera_entity) {
+      routed.camera_entity = this._config.camera_entity;
+    }
+    return this._hass.connection.sendMessagePromise({ type, ...routed });
   }
 }
 
@@ -1159,6 +1279,18 @@ class DoorbellLiveCard extends HTMLElement {
   }
 
   _handleUniFiDoorbell(data) {
+    const eventEntry = String(data.entry_id || "");
+    const eventCamera = String(data.camera_entity || "");
+    const cardEntry = String(this._config.entry_id || "");
+    const cardCamera = String(this._config.camera_entity || "");
+
+    // With several doorbells, only the matching card may open and play audio.
+    if (eventEntry && cardEntry) {
+      if (eventEntry !== cardEntry) return;
+    } else if (eventCamera && cardCamera && eventCamera !== cardCamera) {
+      return;
+    }
+
     const targets = Array.isArray(data.targets) ? data.targets.map(String) : [];
     if (!targets.length) return;
     const ids = [this._clientId, this._config.target_id, this._config.target_name]
@@ -1166,7 +1298,19 @@ class DoorbellLiveCard extends HTMLElement {
       .map(String);
     const match = targets.includes("*") || ids.some((id) => targets.includes(id));
     if (!match) return;
+
     this._open(data.source || "event");
+
+    const soundUrl = String(data.target_sound_url || "");
+    if (soundUrl) {
+      const eventId = String(data.event_id || "");
+      const lastPlayed = String(window.doorbellLiveLastSoundEvent || "");
+      const alreadyPlayed = eventId && eventId === lastPlayed;
+      if (!alreadyPlayed) {
+        if (eventId) window.doorbellLiveLastSoundEvent = eventId;
+        dlPlayTargetSound(soundUrl, data.target_sound_volume);
+      }
+    }
   }
 
   _handleTalkState(data) {
@@ -1189,7 +1333,14 @@ class DoorbellLiveCard extends HTMLElement {
     if (!this._hass?.connection?.sendMessagePromise) {
       return Promise.reject(new Error("Home Assistant WebSocket is unavailable"));
     }
-    return this._hass.connection.sendMessagePromise({ type, ...data });
+    const routed = { ...data };
+    if (this._config.entry_id && !routed.entry_id) {
+      routed.entry_id = this._config.entry_id;
+    }
+    if (this._config.camera_entity && !routed.camera_entity) {
+      routed.camera_entity = this._config.camera_entity;
+    }
+    return this._hass.connection.sendMessagePromise({ type, ...routed });
   }
 
   _render() {
@@ -1281,6 +1432,8 @@ class DoorbellLiveCardEditor extends HTMLElement {
       <input data-key="title" value="${config.title || ""}">
       <label>Camera entity</label>
       <input data-key="camera_entity" value="${config.camera_entity || ""}">
+      <label>Entry ID (optional, for multiple doorbells)</label>
+      <input data-key="entry_id" value="${config.entry_id || ""}">
       <label>Target ID</label>
       <input data-key="target_id" value="${config.target_id || ""}">
       <label>Target name</label>
