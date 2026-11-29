@@ -488,11 +488,16 @@ class DoorbellLiveModal extends HTMLElement {
           color: #fff;
           text-shadow: 0 2px 4px rgba(0,0,0,0.9), 0 4px 18px rgba(0,0,0,0.8);
         }
+        .live-row {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          margin-top: 8px;
+        }
         .live-chip {
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          margin-top: 8px;
           padding: 4px 10px;
           border-radius: 999px;
           border: 1px solid rgba(255,255,255,0.18);
@@ -510,6 +515,16 @@ class DoorbellLiveModal extends HTMLElement {
           background: #4caf50;
           box-shadow: 0 0 8px rgba(76,175,80,0.8);
         }
+        .settings-link {
+          border: 0;
+          padding: 2px 0;
+          background: transparent;
+          color: rgba(255,255,255,0.72);
+          font-size: 11px;
+          text-decoration: underline;
+          text-underline-offset: 2px;
+        }
+        .settings-link:hover { color: #fff; }
         .device-controls {
           pointer-events: auto;
           display: flex;
@@ -544,18 +559,6 @@ class DoorbellLiveModal extends HTMLElement {
         }
         select option { color: #111; background: #fff; }
         select option:checked { color: #fff; background: #e03131; }
-        #close {
-          width: 38px;
-          height: 38px;
-          padding: 0;
-          border-radius: 50%;
-          border-color: rgba(255,255,255,0.22);
-          font-size: 22px;
-          line-height: 1;
-          color: #fff;
-          background: rgba(18,23,31,0.86);
-          backdrop-filter: blur(8px);
-        }
         .bottom-bar {
           position: absolute;
           left: 50%;
@@ -563,8 +566,8 @@ class DoorbellLiveModal extends HTMLElement {
           transform: translateX(-50%);
           display: flex;
           align-items: center;
-          gap: 10px;
-          padding: 9px;
+          gap: 18px;
+          padding: 10px 14px;
           border: 1px solid rgba(255,255,255,0.2);
           border-radius: 999px;
           background: rgba(10,14,20,0.88);
@@ -574,6 +577,7 @@ class DoorbellLiveModal extends HTMLElement {
         }
         .bottom-bar button {
           position: relative;
+          box-sizing: border-box;
           display: grid;
           place-items: center;
           width: 46px;
@@ -588,11 +592,11 @@ class DoorbellLiveModal extends HTMLElement {
           line-height: 1;
           transition: background 140ms ease, transform 140ms ease;
         }
-        .bottom-bar button.metered {
+        .bottom-bar button.metered { background: rgba(255,255,255,0.12); }
+        :host(.meters-enabled) .bottom-bar button.metered {
           background:
-            radial-gradient(circle at center, rgba(10,14,20,0.97) 0 18px, transparent 19px),
+            radial-gradient(circle at center, rgba(10,14,20,0.97) 0 20px, transparent 21px),
             conic-gradient(from -90deg, #34c759 0 calc(var(--meter, 0) * 1%), rgba(255,255,255,0.14) 0);
-          box-shadow: 0 0 0 1px rgba(255,255,255,0.14);
         }
         .bottom-bar button svg {
           width: 20px;
@@ -613,24 +617,11 @@ class DoorbellLiveModal extends HTMLElement {
         .bottom-bar #audio.active { color: #fff; }
         .bottom-bar #talk { color: #ff6b6b; }
         .bottom-bar #talk.active { color: #fff; }
-        .bottom-bar #settings { font-size: 19px; }
         .bottom-bar #close {
           background: #e03131;
           border: 1px solid #ff8787;
           color: #fff;
         }
-        .status {
-          display: none;
-          max-width: 170px;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-          padding: 0 10px;
-          color: #fff;
-          font-size: 12px;
-          font-weight: 500;
-        }
-        :host(.controls-visible) .status { display: block; }
         .settings-panel {
           position: absolute;
           top: 74px;
@@ -700,10 +691,9 @@ class DoorbellLiveModal extends HTMLElement {
         @media (max-width: 700px) {
           .dialog { width: 100vw; height: 100vh; border-radius: 0; }
           .top-overlay { flex-direction: column; padding: 14px; }
-          .device-controls { justify-content: flex-start; }
+          .device-controls { justify-content: flex-end; align-self: flex-end; }
           select { max-width: 140px; }
-          .bottom-bar { bottom: 14px; gap: 8px; }
-          .status { display: none; }
+          .bottom-bar { bottom: 14px; gap: 14px; padding: 9px 12px; }
           .settings-panel { top: 64px; right: 14px; left: 14px; width: auto; }
         }
       </style>
@@ -715,7 +705,10 @@ class DoorbellLiveModal extends HTMLElement {
             <div class="top-overlay">
               <div class="title-block">
                 <h2 id="title">Front Door</h2>
-                <div class="live-chip"><span class="live-dot"></span>Live</div>
+                <div class="live-row">
+                  <div class="live-chip"><span class="live-dot"></span>Live</div>
+                  <button id="settings" class="settings-link" title="Open settings" aria-label="Open settings">Settings</button>
+                </div>
               </div>
               <div class="device-controls">
                 <label class="device-pill" title="Microphone">
@@ -747,9 +740,7 @@ class DoorbellLiveModal extends HTMLElement {
             <div class="bottom-bar">
               <button id="audio" class="metered"></button>
               <button id="talk" class="metered"></button>
-              <button id="settings" title="Settings" aria-label="Settings">⚙</button>
               <button id="close"></button>
-              <div class="status" id="status">Idle</div>
             </div>
           </div>
         </div>
@@ -1176,10 +1167,7 @@ class DoorbellLiveModal extends HTMLElement {
     }
   }
 
-  _setStatus(text) {
-    const status = this.shadowRoot.querySelector("#status");
-    if (status) status.textContent = text;
-  }
+  _setStatus() {}
 
   _send(type, data = {}) {
     if (!this._hass?.connection?.sendMessagePromise) {
@@ -1345,10 +1333,7 @@ class DoorbellLiveCard extends HTMLElement {
     this._setStatus(`Opened by ${reason}`);
   }
 
-  _setStatus(text) {
-    const status = this.shadowRoot.querySelector("#card-status");
-    if (status) status.textContent = text;
-  }
+  _setStatus() {}
 
   _send(type, data = {}) {
     if (!this._hass?.connection?.sendMessagePromise) {
@@ -1383,7 +1368,6 @@ class DoorbellLiveCard extends HTMLElement {
         .dot { width: 9px; height: 9px; border-radius: 50%; background: #4caf50; box-shadow: 0 0 10px #4caf50; }
         .title { color: #fff; font-weight: 600; font-size: 15px; text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
         .tap { color: #fff; font-size: 11px; opacity: 0.9; }
-        .status { margin-left: auto; color: #fff; font-size: 11px; opacity: 0.9; }
         @media (max-width: 500px) {
           .tap { display: none; }
         }
@@ -1394,7 +1378,6 @@ class DoorbellLiveCard extends HTMLElement {
           <div class="dot"></div>
           <div class="title">${dlEscapeHtml(this._config.title || "Doorbell")}</div>
           <div class="tap">Tap to open</div>
-          <div class="status" id="card-status">Ready</div>
         </div>
       </ha-card>
     `;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.9
+
+- Removed the settings gear; settings now opens from a small **Settings** text link beside the Live badge.
+- Removed status text from both the card and the modal for a cleaner FaceTime-style call.
+- Kept the mic and speaker selectors in the upper right of the modal.
+- Made the green audio/mic rings much thinner and spaced the speaker, mic, and close controls farther apart.
+
 ## 1.1.8
 
 - Controls now fade out when idle like FaceTime: mouse movement reveals them on desktop, and the first tap on the video reveals them on touch screens (tap again to hide).
