@@ -577,7 +577,7 @@ class DoorbellLiveModal extends HTMLElement {
     const url = new URL(window.location.href);
     let changed = false;
     // `ring` is accepted as a legacy alias for `doorbell`.
-    for (const key of ["doorbell", "ring", "entry_id", "camera_entity"]) {
+    for (const key of ["doorbell", "ring", "entry_id", "camera_entity", "auto_return"]) {
       if (url.searchParams.has(key)) {
         url.searchParams.delete(key);
         changed = true;
@@ -1391,8 +1391,18 @@ class DoorbellLiveCard extends HTMLElement {
         params.get("entry_id") ||
         (doorbell && doorbell !== "1" ? doorbell : "");
       const cameraFilter = params.get("camera_entity") || "";
+      // Browser Mod pushes use auto_return=1 so the modal times out and the
+      // browser returns to the dashboard it came from. Notification taps do not.
+      const autoReturn = params.get("auto_return") === "1";
+      const autoReturnSeconds = dlAutoReturnSeconds(
+        this._localConfig.auto_open_return_seconds,
+        this._config.auto_open_return_seconds,
+      );
       if (ring || (doorbell && doorbell !== "0")) {
-        setTimeout(() => this._open("notification", { entryFilter, cameraFilter }), 80);
+        setTimeout(
+          () => this._open("notification", { entryFilter, cameraFilter, autoReturn, autoReturnSeconds }),
+          80,
+        );
       }
     }
   }
@@ -1456,7 +1466,7 @@ class DoorbellLiveCard extends HTMLElement {
       window.doorbellLiveModal?.prepareCardOpen();
     }
     window.doorbellLiveModal.open({
-      autoReturn: reason === "event",
+      autoReturn: reason === "event" || options.autoReturn === true,
       autoReturnSeconds: options.autoReturnSeconds,
     });
     this._setStatus(`Opened by ${reason}`);

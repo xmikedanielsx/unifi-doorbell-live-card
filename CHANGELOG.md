@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.5
+
+- Browser Mod pushes now use `auto_return=1` so the modal follows the no-interaction timeout and returns the browser to the previous dashboard.
+- `entry_id`, `camera_entity`, and `auto_return` are removed from the URL after the modal closes.
+
 ## 1.2.4
 
 - Added Browser Mod push support: `?doorbell=1` now accepts optional `entry_id` and `camera_entity` URL parameters so one hidden dashboard can hold several doorbells and only the matching card opens.

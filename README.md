@@ -81,10 +81,10 @@ action:
       browser_id:
         - YOUR_BROWSER_MOD_DEVICE_ID
       path: >-
-        /doorbell-auto?doorbell=1&entry_id={{ trigger.event.data.entry_id }}&camera_entity={{ trigger.event.data.camera_entity | urlencode }}
+        /doorbell-auto?doorbell=1&auto_return=1&entry_id={{ trigger.event.data.entry_id }}&camera_entity={{ trigger.event.data.camera_entity | urlencode }}
 ```
 
-The card reads `doorbell=1` on arrival and opens the modal. `entry_id` and `camera_entity` make only the matching card open when the dashboard contains several doorbells. The no-interaction timeout then returns the browser to the dashboard it was on before the ring. Keep the auto dashboard out of the sidebar with `show_in_sidebar: false` in its Lovelace config; direct URL navigation still works.
+The card reads `doorbell=1` on arrival and opens the modal. `auto_return=1` makes this a timed push instead of an untimed notification tap. `entry_id` and `camera_entity` make only the matching card open when the dashboard contains several doorbells. The no-interaction timeout then returns the browser to the dashboard it was on before the ring. Keep the auto dashboard out of the sidebar with `show_in_sidebar: false` in its Lovelace config; direct URL navigation still works.
 
 Keep the device ID in the integration's `auto_open_targets` as well if you want uploaded target sounds on pushed opens. The Browser Mod automation itself does not use that allowlist.
 
