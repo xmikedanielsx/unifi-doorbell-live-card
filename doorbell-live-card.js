@@ -301,7 +301,7 @@ class DoorbellLiveModal extends HTMLElement {
           width: min(92vw, 1600px);
           height: min(86vh, 950px);
           background: #0b0e13;
-          color: var(--primary-text-color, #f5f5f5);
+          color: #fff;
           border-radius: 20px;
           box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
           overflow: hidden;
@@ -350,23 +350,27 @@ class DoorbellLiveModal extends HTMLElement {
         .title-block { pointer-events: auto; }
         h2 {
           margin: 0;
-          font-size: 22px;
-          font-weight: 650;
+          font-size: 26px;
+          line-height: 1.15;
+          font-weight: 700;
           letter-spacing: 0.01em;
-          text-shadow: 0 2px 10px rgba(0,0,0,0.6);
+          color: #fff;
+          text-shadow: 0 2px 4px rgba(0,0,0,0.9), 0 4px 18px rgba(0,0,0,0.8);
         }
         .live-chip {
           display: inline-flex;
           align-items: center;
           gap: 6px;
-          margin-top: 7px;
-          padding: 3px 9px;
+          margin-top: 8px;
+          padding: 4px 10px;
           border-radius: 999px;
-          background: rgba(0,0,0,0.38);
-          font-size: 11px;
+          border: 1px solid rgba(255,255,255,0.18);
+          background: rgba(0,0,0,0.58);
+          color: #fff;
+          font-size: 12px;
+          font-weight: 600;
           letter-spacing: 0.08em;
           text-transform: uppercase;
-          opacity: 0.9;
         }
         .live-dot {
           width: 7px;
@@ -390,38 +394,41 @@ class DoorbellLiveModal extends HTMLElement {
           padding: 6px 10px;
           border-radius: 999px;
           border: 1px solid rgba(255,255,255,0.16);
-          background: rgba(18,23,31,0.78);
+          background: rgba(18,23,31,0.88);
           backdrop-filter: blur(8px);
+          color: #fff;
           font-size: 13px;
         }
-        .device-icon { font-size: 14px; opacity: 0.9; }
+        .device-icon { font-size: 14px; color: #fff; }
         select {
           max-width: 180px;
           border: 0;
           outline: 0;
           padding: 2px 0;
           background: transparent;
-          color: inherit;
+          color: #fff;
           font: inherit;
           font-size: 13px;
           cursor: pointer;
         }
         select option { color: #111; }
         #close {
-          width: 32px;
-          height: 32px;
+          width: 38px;
+          height: 38px;
           padding: 0;
           border-radius: 50%;
-          font-size: 20px;
+          border-color: rgba(255,255,255,0.22);
+          font-size: 22px;
           line-height: 1;
-          background: rgba(18,23,31,0.78);
+          color: #fff;
+          background: rgba(18,23,31,0.86);
           backdrop-filter: blur(8px);
         }
         .meters {
           position: absolute;
           left: 18px;
           right: 18px;
-          bottom: 66px;
+          bottom: 88px;
           z-index: 2;
           display: grid;
           grid-template-columns: 1fr 1fr;
@@ -429,20 +436,21 @@ class DoorbellLiveModal extends HTMLElement {
           pointer-events: none;
         }
         .meter {
-          background: rgba(10,14,20,0.58);
-          border: 1px solid rgba(255,255,255,0.1);
-          border-radius: 10px;
-          padding: 7px 9px;
-          backdrop-filter: blur(5px);
+          background: rgba(10,14,20,0.82);
+          border: 1px solid rgba(255,255,255,0.18);
+          border-radius: 12px;
+          padding: 9px 11px;
+          backdrop-filter: blur(10px);
+          color: #fff;
         }
         .meter-label {
-          font-size: 11px;
+          font-size: 12px;
+          font-weight: 600;
           text-transform: uppercase;
           letter-spacing: 0.07em;
-          opacity: 0.82;
           display: flex;
           justify-content: space-between;
-          margin-bottom: 5px;
+          margin-bottom: 6px;
         }
         .bar { height: 5px; border-radius: 5px; background: rgba(255,255,255,0.16); overflow: hidden; }
         .fill { height: 100%; width: 0%; background: #4caf50; transition: width 80ms linear; }
@@ -450,31 +458,55 @@ class DoorbellLiveModal extends HTMLElement {
           position: absolute;
           left: 18px;
           right: 18px;
-          bottom: 14px;
+          bottom: 16px;
           z-index: 3;
           display: flex;
           align-items: center;
-          gap: 8px;
-          padding: 8px;
-          border: 1px solid rgba(255,255,255,0.12);
-          border-radius: 12px;
-          background: rgba(10,14,20,0.66);
-          backdrop-filter: blur(8px);
+          justify-content: center;
+          gap: 10px;
+          padding: 10px;
+          border: 1px solid rgba(255,255,255,0.2);
+          border-radius: 18px;
+          background: rgba(10,14,20,0.88);
+          box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+          backdrop-filter: blur(14px);
+          color: #fff;
         }
         .bottom-bar button {
-          padding: 6px 10px;
-          border-radius: 8px;
-          border-color: rgba(255,255,255,0.14);
-          background: rgba(255,255,255,0.06);
-          font-size: 12px;
+          min-width: 112px;
+          min-height: 46px;
+          padding: 10px 16px;
+          border-radius: 14px;
+          border-color: rgba(255,255,255,0.2);
+          background: rgba(255,255,255,0.12);
+          color: #fff;
+          font-size: 14px;
+          font-weight: 600;
+          transition: background 140ms ease, transform 140ms ease;
         }
-        .status { margin-left: auto; padding-right: 4px; font-size: 12px; opacity: 0.78; }
+        .bottom-bar button:hover {
+          background: rgba(255,255,255,0.22);
+          transform: translateY(-1px);
+        }
+        .bottom-bar button.active {
+          background: #e03131;
+          border-color: #ff8787;
+          color: #fff;
+        }
+        .status {
+          min-width: 96px;
+          padding: 0 12px;
+          text-align: center;
+          color: #fff;
+          font-size: 13px;
+          font-weight: 500;
+        }
         @media (max-width: 700px) {
           .dialog { width: 100vw; height: 100vh; border-radius: 0; }
           .top-overlay { flex-direction: column; padding: 14px; }
           .device-controls { justify-content: flex-start; }
           select { max-width: 140px; }
-          .meters { bottom: 110px; grid-template-columns: 1fr; }
+          .meters { bottom: 150px; grid-template-columns: 1fr; }
           .bottom-bar { flex-wrap: wrap; }
           .status { margin-left: 0; width: 100%; }
         }
@@ -1113,9 +1145,9 @@ class DoorbellLiveCard extends HTMLElement {
           pointer-events: none;
         }
         .dot { width: 9px; height: 9px; border-radius: 50%; background: #4caf50; box-shadow: 0 0 10px #4caf50; }
-        .title { font-weight: 600; font-size: 15px; text-shadow: 0 2px 8px rgba(0,0,0,0.65); }
-        .tap { font-size: 11px; opacity: 0.75; }
-        .status { margin-left: auto; font-size: 11px; opacity: 0.72; }
+        .title { color: #fff; font-weight: 600; font-size: 15px; text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
+        .tap { color: #fff; font-size: 11px; opacity: 0.9; }
+        .status { margin-left: auto; color: #fff; font-size: 11px; opacity: 0.9; }
         @media (max-width: 500px) {
           .tap { display: none; }
         }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.6
+
+- Keep modal text, selectors, buttons, and status readable in both light and dark Home Assistant themes.
+- Enlarge the live badge and bottom controls with iOS-style rounded, frosted buttons and min 46px touch targets.
+- Add hover treatments to the bottom controls while keeping them visible for touch devices.
+
 ## 1.1.5
 
 - Show a muted live camera preview directly on the dashboard card.
