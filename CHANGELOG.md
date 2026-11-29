@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.12
+
+- Keep retrying the audio meter when HA starts with a silent HLS video and swaps to the WebRTC player with audio, so the speaker ring always attaches to the live audio track.
+
 ## 1.1.11
 
 - Removed the Settings link and panel; meters are always on.

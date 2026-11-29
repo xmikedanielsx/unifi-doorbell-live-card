@@ -174,6 +174,8 @@ class DoorbellLiveModal extends HTMLElement {
     this._audioContext = null;
     this._audioAnalyser = null;
     this._audioMeterTimer = null;
+    this._audioMeterRetry = null;
+    this._audioMeterAttempts = 0;
     this._micStream = null;
     this._micContext = null;
     this._micAnalyser = null;
@@ -263,6 +265,7 @@ class DoorbellLiveModal extends HTMLElement {
     this.style.display = "block";
     document.body.style.overflow = "hidden";
     this._mountStream();
+    this._audioMeterAttempts = 0;
     this._startAudioMeter();
     this._refreshDevices();
     this._applyAudioOutput();
@@ -826,6 +829,8 @@ class DoorbellLiveModal extends HTMLElement {
       const media = video.captureStream();
       if (!media.getAudioTracks().length) {
         this._setMeter("audio", 0);
+        this._audioMeterAttempts += 1;
+        if (this._audioMeterAttempts < 60) this._scheduleAudioMeterRetry();
         return;
       }
       this._audioContext = new AudioCtx();
@@ -833,6 +838,7 @@ class DoorbellLiveModal extends HTMLElement {
       this._audioAnalyser = this._audioContext.createAnalyser();
       this._audioAnalyser.fftSize = 512;
       source.connect(this._audioAnalyser);
+      this._audioMeterAttempts = 0;
 
       const data = new Uint8Array(this._audioAnalyser.frequencyBinCount);
       this._audioMeterTimer = setInterval(() => {
@@ -851,12 +857,24 @@ class DoorbellLiveModal extends HTMLElement {
       }, 90);
     } catch (_err) {
       this._setMeter("audio", 0);
+      this._audioMeterAttempts += 1;
+      if (this._audioMeterAttempts < 60) this._scheduleAudioMeterRetry();
     }
+  }
+
+  _scheduleAudioMeterRetry() {
+    if (this._audioMeterRetry) clearTimeout(this._audioMeterRetry);
+    this._audioMeterRetry = setTimeout(() => {
+      this._audioMeterRetry = null;
+      if (this.style.display === "block" && this._streamEl) this._startAudioMeter();
+    }, 400);
   }
 
   _stopAudioMeter() {
     if (this._audioMeterTimer) clearInterval(this._audioMeterTimer);
     this._audioMeterTimer = null;
+    if (this._audioMeterRetry) clearTimeout(this._audioMeterRetry);
+    this._audioMeterRetry = null;
     this._audioAnalyser = null;
     this._audioContext?.close?.().catch(() => {});
     this._audioContext = null;
