@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.8
+
+- Documented current Browser Mod registration: the Register switch is admin-only, so non-admin target users need temporary Auto-register or a temporary admin login.
+- Corrected the push automation path to `/unifi-doorbells/live`.
+
+## 1.2.7
+
+- Browser Mod push cleanup and documentation refinements.
+
 ## 1.2.6
 
 - Browser Mod pushes now return to the dashboard the browser came from instead of landing back on the doorbell dashboard after the timeout.

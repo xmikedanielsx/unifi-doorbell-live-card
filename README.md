@@ -70,7 +70,7 @@ If the target device is showing another dashboard, a normal card cannot receive 
 
 Create one dashboard named **UniFi Doorbells** with URL path `/unifi-doorbells` and `show_in_sidebar: false`. Put one `custom:doorbell-live-card` on it for each doorbell. This is the only dashboard auto targets require. Adding the card to personal dashboards is optional and entirely up to each user.
 
-Browser Mod is only required for this no-tap push behavior. Install it from HACS, open `/browser-mod` once in the target browser, and turn on **Register**. Find the resulting device under **Settings → Devices & services → Browser Mod** and use it as `browser_id` below. You can target several registered browsers by listing several device IDs.
+Browser Mod is only required for this no-tap push behavior. Install it from HACS. In current Browser Mod versions the **Register** switch in `/browser-mod` is available only to admin users. If the target device signs in with a non-admin user, open the Browser Mod integration settings as an admin and turn on **Auto-register**, then reload the target browser once. It will register itself without an admin login, and you can turn Auto-register off again afterward. The alternative is to temporarily sign in as admin on the target browser, enable **Register**, and then sign back in with the normal user. Find the resulting device under **Settings → Devices & services → Browser Mod** and use it as `browser_id` below. You can target several registered browsers by listing several device IDs.
 
 ```yaml
 alias: Doorbell - push to auto dashboard
@@ -83,7 +83,7 @@ action:
       browser_id:
         - YOUR_BROWSER_MOD_DEVICE_ID
       path: >-
-        /unifi-doorbells?doorbell=1&auto_return=1&entry_id={{ trigger.event.data.entry_id }}&camera_entity={{ trigger.event.data.camera_entity | urlencode }}
+        /unifi-doorbells/live?doorbell=1&auto_return=1&entry_id={{ trigger.event.data.entry_id }}&camera_entity={{ trigger.event.data.camera_entity | urlencode }}
 ```
 
 The card reads `doorbell=1` on arrival and opens the modal. `auto_return=1` makes this a timed push instead of an untimed notification tap. `entry_id` and `camera_entity` make only the matching card open when the dashboard contains several doorbells. The no-interaction timeout then returns the browser to the dashboard it was on before the ring. The helper dashboard stays hidden from the sidebar with `show_in_sidebar: false`; direct URL navigation still works.
