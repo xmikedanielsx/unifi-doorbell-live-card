@@ -577,7 +577,7 @@ class DoorbellLiveModal extends HTMLElement {
     const url = new URL(window.location.href);
     let changed = false;
     // `ring` is accepted as a legacy alias for `doorbell`.
-    for (const key of ["doorbell", "ring"]) {
+    for (const key of ["doorbell", "ring", "entry_id", "camera_entity"]) {
       if (url.searchParams.has(key)) {
         url.searchParams.delete(key);
         changed = true;
@@ -1383,8 +1383,16 @@ class DoorbellLiveCard extends HTMLElement {
     if (!this._queryHandled) {
       this._queryHandled = true;
       const params = new URLSearchParams(window.location.search);
-      if (params.get("ring") === "1" || params.get("doorbell") === "1") {
-        setTimeout(() => this._open("notification"), 80);
+      const ring = params.get("ring") === "1";
+      const doorbell = params.get("doorbell");
+      // A Browser Mod automation can target one card on a multi-doorbell
+      // dashboard by adding entry_id and/or camera_entity to the URL.
+      const entryFilter =
+        params.get("entry_id") ||
+        (doorbell && doorbell !== "1" ? doorbell : "");
+      const cameraFilter = params.get("camera_entity") || "";
+      if (ring || (doorbell && doorbell !== "0")) {
+        setTimeout(() => this._open("notification", { entryFilter, cameraFilter }), 80);
       }
     }
   }
@@ -1434,6 +1442,14 @@ class DoorbellLiveCard extends HTMLElement {
   }
 
   _open(reason, options = {}) {
+    const entryFilter = String(options.entryFilter || "");
+    const cameraFilter = String(options.cameraFilter || "");
+    if (entryFilter || cameraFilter) {
+      const cardEntry = String(this._config.entry_id || "");
+      const cardCamera = String(this._config.camera_entity || "");
+      if (entryFilter && cardEntry && cardEntry !== entryFilter) return;
+      if (cameraFilter && cardCamera && cardCamera !== cameraFilter) return;
+    }
     window.doorbellLiveModal?.configure(window.doorbellLiveModal._card || this, this._hass, this._config);
     window.doorbellLiveModal._card = this;
     if (reason === "preview" || reason === "manual") {

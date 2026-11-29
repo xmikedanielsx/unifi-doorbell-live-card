@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.4
+
+- Added Browser Mod push support: `?doorbell=1` now accepts optional `entry_id` and `camera_entity` URL parameters so one hidden dashboard can hold several doorbells and only the matching card opens.
+- Documented the Browser Mod automation that navigates a registered browser to the auto dashboard and returns after the no-interaction timeout.
+
 ## 1.2.3
 
 - Card editor and documentation now label `target_id` as the Home Assistant device ID.

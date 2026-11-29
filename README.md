@@ -7,6 +7,7 @@ Features:
 - inline 16:9 live video preview on the dashboard card
 - tap the preview to open a `92vw x 86vh` modal with audio on and the mic off
 - notification deep links with `?doorbell=1` (`?ring=1` alias retained)
+- Browser Mod push to a hidden auto dashboard without a tap
 - auto-open only on explicitly allowlisted Home Assistant device IDs
 - auto-opened modals return to the previous page on close, with an optional no-interaction timeout
 - uploaded target-sound MP3 playback on allowlisted auto-open browsers
@@ -62,6 +63,30 @@ default_muted: true
 ```
 
 `auto_open_return_seconds` is optional. When a doorbell event auto-opens the card on an allowlisted target, no tap, key press, or scroll for that many seconds closes the modal and returns to the page it came from. Interaction cancels only the timeout; closing the auto-opened modal still returns. Set it to `0` to disable the timeout. Manual preview opens and notification taps keep their existing behavior. The integration can also set a hub-wide default.
+
+## Push to a hidden auto dashboard with Browser Mod
+
+If the target device is showing another dashboard, a normal card cannot receive the doorbell event. Browser Mod solves this by navigating that registered browser to the auto dashboard when a ring arrives. The dashboard, not a listener on every page, is the single place that needs the doorbell cards.
+
+Browser Mod is only required for this no-tap push behavior. Install it from HACS, open `/browser-mod` once in the target browser, and turn on **Register**. Find the resulting device under **Settings → Devices & services → Browser Mod** and use it as `browser_id` below. You can target several registered browsers by listing several device IDs.
+
+```yaml
+alias: Doorbell - push to auto dashboard
+trigger:
+  - platform: event
+    event_type: doorbell_live.unifi_protect_doorbell
+action:
+  - service: browser_mod.navigate
+    data:
+      browser_id:
+        - YOUR_BROWSER_MOD_DEVICE_ID
+      path: >-
+        /doorbell-auto?doorbell=1&entry_id={{ trigger.event.data.entry_id }}&camera_entity={{ trigger.event.data.camera_entity | urlencode }}
+```
+
+The card reads `doorbell=1` on arrival and opens the modal. `entry_id` and `camera_entity` make only the matching card open when the dashboard contains several doorbells. The no-interaction timeout then returns the browser to the dashboard it was on before the ring. Keep the auto dashboard out of the sidebar with `show_in_sidebar: false` in its Lovelace config; direct URL navigation still works.
+
+Keep the device ID in the integration's `auto_open_targets` as well if you want uploaded target sounds on pushed opens. The Browser Mod automation itself does not use that allowlist.
 
 The target sound is configured and uploaded in the integration options. Browsers may require one prior tap or click on the dashboard before they allow unmuted playback.
 
