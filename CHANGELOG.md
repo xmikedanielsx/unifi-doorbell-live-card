@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.10
+
+- The meter border is now always visible as a thin 2px ring around the speaker and mic controls, even before audio meters are enabled.
+- Green fill still follows the audio and mic levels when meters are enabled in Settings.
+
 ## 1.1.9
 
 - Removed the settings gear; settings now opens from a small **Settings** text link beside the Live badge.

@@ -592,11 +592,10 @@ class DoorbellLiveModal extends HTMLElement {
           line-height: 1;
           transition: background 140ms ease, transform 140ms ease;
         }
-        .bottom-bar button.metered { background: rgba(255,255,255,0.12); }
-        :host(.meters-enabled) .bottom-bar button.metered {
+        .bottom-bar button.metered {
           background:
-            radial-gradient(circle at center, rgba(10,14,20,0.97) 0 20px, transparent 21px),
-            conic-gradient(from -90deg, #34c759 0 calc(var(--meter, 0) * 1%), rgba(255,255,255,0.14) 0);
+            radial-gradient(circle at center, rgba(10,14,20,0.97) 0 19px, transparent 21px),
+            conic-gradient(from -90deg, #34c759 0 calc(var(--meter, 0) * 1%), rgba(255,255,255,0.28) 0);
         }
         .bottom-bar button svg {
           width: 20px;
