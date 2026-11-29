@@ -7,7 +7,7 @@ Features:
 - inline 16:9 live video preview on the dashboard card
 - tap the preview to open a `92vw x 86vh` modal with audio on and the mic off
 - notification deep links with `?doorbell=1` (`?ring=1` alias retained)
-- auto-open only on explicitly registered client IDs
+- auto-open only on explicitly allowlisted Home Assistant device IDs
 - auto-opened modals return to the previous page on close, with an optional no-interaction timeout
 - uploaded target-sound MP3 playback on allowlisted auto-open browsers
 - multi-doorbell event routing with `entry_id` or `camera_entity`
@@ -42,11 +42,13 @@ Older HACS installs may also use:
 type: custom:doorbell-live-card
 camera_entity: camera.front_door
 title: Front Door
-target_id: doorbell-browser
+target_id: DEVICE_ID_FROM_HA
 target_name: Doorbell browser
 default_muted: true
 auto_open_return_seconds: 30
 ```
+
+Find `target_id` in Home Assistant under **Settings → Devices & services → Devices**. Search the device, click it, and copy the hex ID from the URL (`/config/devices/device/<device-id>`). The same ID must be in the integration's `auto_open_targets`. Use a placeholder like `DEVICE_ID_FROM_HA` only as documentation, never a real ID.
 
 With multiple doorbells, add the hub ID so this card only reacts to its own events:
 
@@ -55,7 +57,7 @@ type: custom:doorbell-live-card
 entry_id: your-entry-id-here
 camera_entity: camera.front_door
 title: Front Door
-target_id: doorbell-browser
+target_id: DEVICE_ID_FROM_HA
 default_muted: true
 ```
 

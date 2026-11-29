@@ -1553,7 +1553,7 @@ class DoorbellLiveCardEditor extends HTMLElement {
       <input data-key="camera_entity" value="${config.camera_entity || ""}">
       <label>Entry ID (optional, for multiple doorbells)</label>
       <input data-key="entry_id" value="${config.entry_id || ""}">
-      <label>Target ID</label>
+      <label>Target ID (HA device ID)</label>
       <input data-key="target_id" value="${config.target_id || ""}">
       <label>Target name</label>
       <input data-key="target_name" value="${config.target_name || ""}">

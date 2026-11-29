@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.3
+
+- Card editor and documentation now label `target_id` as the Home Assistant device ID.
+- Documented how to find a device ID under Devices/Entities and use the same value in the integration allowlist.
+
 ## 1.2.2
 
 - Auto-opened modals on allowlisted targets now return to the previous page when closed, whether or not the user interacted.
