@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.6
+
+- Browser Mod pushes now return to the dashboard the browser came from instead of landing back on the doorbell dashboard after the timeout.
+
 ## 1.2.5
 
 - Browser Mod pushes now use `auto_return=1` so the modal follows the no-interaction timeout and returns the browser to the previous dashboard.

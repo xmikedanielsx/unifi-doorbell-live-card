@@ -406,7 +406,7 @@ class DoorbellLiveModal extends HTMLElement {
     this._showControls();
 
     if (options.autoReturn) {
-      this._startAutoReturn(options.autoReturnSeconds);
+      this._startAutoReturn(options.autoReturnSeconds, options.autoReturnNoPush === true);
     } else {
       this._clearAutoReturnSession();
     }
@@ -415,18 +415,29 @@ class DoorbellLiveModal extends HTMLElement {
   // An auto-opened target always returns to the page it came from when the
   // modal closes. Interaction only cancels the no-interaction timer; it does
   // not cancel the return-on-close behavior.
-  _startAutoReturn(seconds) {
+  _startAutoReturn(seconds, noPush = false) {
     const value = dlAutoReturnSeconds(seconds);
     this._pauseAutoReturn();
 
     if (!this._autoReturnActive) {
       try {
         const canGoBack = history.length > 1;
-        history.pushState(
-          { ...(history.state || {}), doorbell_live_auto_return: true },
-          "",
-          window.location.href,
-        );
+        // A Browser Mod push already created a history entry when it navigated
+        // to the dashboard. Adding another one would make close() land back on
+        // the doorbell dashboard instead of the page the user was on.
+        if (!noPush) {
+          history.pushState(
+            { ...(history.state || {}), doorbell_live_auto_return: true },
+            "",
+            window.location.href,
+          );
+        } else {
+          history.replaceState(
+            { ...(history.state || {}), doorbell_live_auto_return: true },
+            "",
+            window.location.href,
+          );
+        }
         this._autoReturnActive = true;
         this._autoReturnCanGoBack = canGoBack;
       } catch (_err) {
@@ -1400,7 +1411,7 @@ class DoorbellLiveCard extends HTMLElement {
       );
       if (ring || (doorbell && doorbell !== "0")) {
         setTimeout(
-          () => this._open("notification", { entryFilter, cameraFilter, autoReturn, autoReturnSeconds }),
+          () => this._open("notification", { entryFilter, cameraFilter, autoReturn, autoReturnSeconds, autoReturnNoPush: autoReturn }),
           80,
         );
       }
@@ -1468,6 +1479,7 @@ class DoorbellLiveCard extends HTMLElement {
     window.doorbellLiveModal.open({
       autoReturn: reason === "event" || options.autoReturn === true,
       autoReturnSeconds: options.autoReturnSeconds,
+      autoReturnNoPush: options.autoReturnNoPush === true,
     });
     this._setStatus(`Opened by ${reason}`);
   }
