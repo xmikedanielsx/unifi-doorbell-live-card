@@ -2,8 +2,6 @@
 
 Lovelace card for the [UniFi Protect Doorbell Live](https://github.com/xmikedanielsx/unifi-doorbell-live) integration.
 
-[![Open in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=xmikedanielsx&repository=unifi-doorbell-live-card&category=plugin)
-
 Features:
 
 - doorbell modal at roughly `80vw x 80vh`
@@ -13,27 +11,28 @@ Features:
 - talkback through the companion HA integration
 - audio and mic meters
 
-## Install
+## Install with HACS
 
-### Home Assistant 2026.11+ Marketplace
+1. In HACS, open **Frontend** (or **Dashboard**).
+2. Use the three-dot menu and choose **Custom repositories**.
+3. Add `xmikedanielsx/unifi-doorbell-live-card` with category **Dashboard/Plugin**.
+4. Install the repository.
+5. Reload the browser.
 
-1. Go to **Settings -> Marketplace**.
-2. Select **Add from link**.
-3. Enter `https://github.com/xmikedanielsx/unifi-doorbell-live-card`.
-4. Select **Add**. If asked for a type, choose **Dashboard**/**Plugin**.
-5. Install the repository.
-6. Reload the browser.
-
-### Older HACS
-
-Add `xmikedanielsx/unifi-doorbell-live-card` as a custom **Dashboard** repository, then install it.
+Newer Home Assistant versions may call HACS **Settings -> Marketplace** and offer **Add from link**. The same repository URL applies.
 
 ## Dashboard resource
 
-If the Marketplace does not add the resource automatically, add this as a **JavaScript module**:
+If HACS does not add the resource automatically, add this as a **JavaScript module**:
 
 ```text
 /local/community/unifi-doorbell-live-card/doorbell-live-card.js
+```
+
+Older HACS installs may also use:
+
+```text
+/hacsfiles/unifi-doorbell-live-card/doorbell-live-card.js
 ```
 
 ## Card example
@@ -49,3 +48,9 @@ show_meters: true
 ```
 
 The integration repository is required for WebSocket commands, talkback, and client registration.
+
+## Compatibility
+
+Use card release `v1.1.0` with integration release `v1.1.0` or newer. The card code is unchanged from `v1.0.0`; the new tag tracks the integration release that added simple UniFi Protect mode.
+
+See [CHANGELOG.md](CHANGELOG.md).
