@@ -10,7 +10,8 @@ Features:
 - auto-open only on explicitly registered client IDs
 - Home Assistant camera stream with audio when available
 - talkback through the companion HA integration
-- audio and mic meters
+- audio and mic levels shown as green rings around the circular speaker and mic controls
+- iOS-style controls that fade out when idle; hover on desktop, tap the video on touch screens
 - microphone and speaker selectors with per-device choices remembered in browser local storage
 
 ## Install with HACS
@@ -46,17 +47,16 @@ title: Front Door
 target_id: doorbell-browser
 target_name: Doorbell browser
 default_muted: true
-show_meters: true
 ```
 
 The integration repository is required for WebSocket commands, talkback, and client registration.
 
 Microphone and speaker selection is available in the doorbell modal. Choices are saved in that browser/device's local storage, so a kitchen tablet, a MacBook browser, and other registered clients keep separate settings. Storage keys are scoped by `target_id` (or the Browser Mod browser ID when `target_id` is absent), and device lists refresh automatically when devices are connected or removed.
 
-The modal uses a full-bleed stream with the camera title, `Live` badge, mic selector, and speaker selector overlaid at the top. Talkback, audio, meter, and status controls sit in a compact bottom bar. Tapping the inline preview always opens that modal with audio on and the mic off; `default_muted` still applies to opens triggered by doorbell events or notification links.
+The modal uses a full-bleed stream with the camera title, `Live` badge, mic selector, and speaker selector overlaid at the top. Controls fade out like FaceTime: they appear on mouse movement on desktop, and the first tap on the video reveals them on touch screens (tap again to hide). The compact bottom bar has a speaker button (speaker icon when on, crossed-out speaker when off), a mic button (white mic when talking, crossed-out red mic when idle), a settings button, and a red close button. Audio and mic rings are off by default and can be enabled in Settings. Tapping the inline preview always opens the modal with audio on and the mic off; `default_muted` still applies to opens triggered by doorbell events or notification links.
 
 ## Compatibility
 
-Use card release `v1.1.7` or newer with integration release `v1.1.0` or newer. Audio device switching requires a browser that supports `enumerateDevices()`, `getUserMedia()`, and `HTMLMediaElement.setSinkId()`.
+Use card release `v1.1.8` or newer with integration release `v1.1.0` or newer. Audio device switching requires a browser that supports `enumerateDevices()`, `getUserMedia()`, and `HTMLMediaElement.setSinkId()`.
 
 See [CHANGELOG.md](CHANGELOG.md).

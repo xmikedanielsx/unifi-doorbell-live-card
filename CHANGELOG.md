@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.8
+
+- Controls now fade out when idle like FaceTime: mouse movement reveals them on desktop, and the first tap on the video reveals them on touch screens (tap again to hide).
+- Replaced the wide button bar with small circular speaker, mic, settings, and red close buttons.
+- Speaker icon shows sound on, crossed-out speaker when muted; mic shows a white active mic and a crossed-out red idle mic.
+- Meters are off by default and now render as green level rings around the speaker and mic buttons, enabled from Settings.
+- Closing the feed pauses and disposes of the stream, stops talkback, stops the mic, and releases all audio contexts.
+
 ## 1.1.7
 
 - Keep native microphone and speaker dropdown options readable in dark themes by giving the option list an explicit light background and dark text.
