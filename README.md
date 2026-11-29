@@ -10,7 +10,7 @@ Features:
 - Home Assistant camera stream with audio when available
 - talkback through the companion HA integration
 - audio and mic meters
-- audio output and microphone device selectors that remember the last choice in browser local storage
+- microphone and speaker selectors with per-device choices remembered in browser local storage
 
 ## Install with HACS
 
@@ -50,10 +50,12 @@ show_meters: true
 
 The integration repository is required for WebSocket commands, talkback, and client registration.
 
-Audio output and microphone selection is available inside the doorbell modal. The selected devices are saved in browser local storage and restored on the next modal open. Device lists refresh automatically when a device is connected or removed.
+Microphone and speaker selection is available in the doorbell modal. Choices are saved in that browser/device's local storage, so a kitchen tablet, a MacBook browser, and other registered clients keep separate settings. Storage keys are scoped by `target_id` (or the Browser Mod browser ID when `target_id` is absent), and device lists refresh automatically when devices are connected or removed.
+
+The modal uses a full-bleed stream with the camera title, `Live` badge, mic selector, and speaker selector overlaid at the top. Talkback, audio, meter, and status controls sit in a compact bottom bar.
 
 ## Compatibility
 
-Use card release `v1.1.3` or newer with integration release `v1.1.0` or newer. Audio device switching requires a browser that supports `enumerateDevices()`, `getUserMedia()`, and `HTMLMediaElement.setSinkId()`.
+Use card release `v1.1.4` or newer with integration release `v1.1.0` or newer. Audio device switching requires a browser that supports `enumerateDevices()`, `getUserMedia()`, and `HTMLMediaElement.setSinkId()`.
 
 See [CHANGELOG.md](CHANGELOG.md).

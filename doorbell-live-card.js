@@ -58,6 +58,25 @@ function dlResample(input, fromRate, toRate) {
 const DL_AUDIO_OUTPUT_KEY = "doorbell_live_audio_output_device";
 const DL_MIC_INPUT_KEY = "doorbell_live_mic_input_device";
 
+// Settings stay in each browser's localStorage, so a kitchen tablet and a
+// MacBook never share choices. The target/client ID also scopes the keys when
+// several doorbell dashboards are used in the same browser profile.
+function dlDeviceScope(config) {
+  const target = String(config?.target_id || "").trim();
+  if (target) return target;
+  try {
+    const browserId = String(localStorage.getItem("browser_mod-browser-id") || "").trim();
+    if (browserId) return `browser:${browserId}`;
+  } catch (_err) {
+    // Ignore private-mode storage failures.
+  }
+  return "default";
+}
+
+function dlSettingKey(base, config) {
+  return `${base}:${encodeURIComponent(dlDeviceScope(config))}`;
+}
+
 function dlEscapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
     "&": "&amp;",
@@ -69,6 +88,7 @@ function dlEscapeHtml(value) {
 }
 
 function dlLoadSetting(key) {
+  if (!key) return "";
   try {
     return localStorage.getItem(key) || "";
   } catch (_err) {
@@ -77,6 +97,7 @@ function dlLoadSetting(key) {
 }
 
 function dlSaveSetting(key, value) {
+  if (!key) return;
   try {
     if (value) localStorage.setItem(key, value);
     else localStorage.removeItem(key);
@@ -158,8 +179,10 @@ class DoorbellLiveModal extends HTMLElement {
     this._talkSending = false;
     this._talkRate = 24000;
     this._audioMuted = true;
-    this._audioOutputDeviceId = dlLoadSetting(DL_AUDIO_OUTPUT_KEY);
-    this._micInputDeviceId = dlLoadSetting(DL_MIC_INPUT_KEY);
+    this._audioOutputKey = "";
+    this._micInputKey = "";
+    this._audioOutputDeviceId = "";
+    this._micInputDeviceId = "";
     this._rendered = false;
     this._deviceChangeHandler = () => this._refreshDevices();
   }
@@ -182,9 +205,15 @@ class DoorbellLiveModal extends HTMLElement {
     this._hass = hass;
     this._config = config;
     this._audioMuted = config.default_muted !== false;
-    this._audioOutputDeviceId = dlLoadSetting(DL_AUDIO_OUTPUT_KEY);
-    this._micInputDeviceId = dlLoadSetting(DL_MIC_INPUT_KEY);
+    this._loadDeviceSettings();
     this._render();
+  }
+
+  _loadDeviceSettings() {
+    this._audioOutputKey = dlSettingKey(DL_AUDIO_OUTPUT_KEY, this._config);
+    this._micInputKey = dlSettingKey(DL_MIC_INPUT_KEY, this._config);
+    this._audioOutputDeviceId = dlLoadSetting(this._audioOutputKey);
+    this._micInputDeviceId = dlLoadSetting(this._micInputKey);
   }
 
   updateHass(hass) {
@@ -247,24 +276,15 @@ class DoorbellLiveModal extends HTMLElement {
           font-family: var(--ha-font-family-body, system-ui, sans-serif);
         }
         .dialog {
-          width: min(80vw, 1400px);
-          height: min(80vh, 900px);
-          background: var(--ha-card-background, var(--card-background-color, #1c1c1c));
+          position: relative;
+          width: min(92vw, 1600px);
+          height: min(86vh, 950px);
+          background: #0b0e13;
           color: var(--primary-text-color, #f5f5f5);
-          border-radius: 18px;
+          border-radius: 20px;
           box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
           overflow: hidden;
-          display: grid;
-          grid-template-rows: auto 1fr auto;
         }
-        header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding: 12px 18px;
-          border-bottom: 1px solid var(--divider-color, rgba(255,255,255,0.12));
-        }
-        h2 { font-size: 18px; margin: 0; font-weight: 600; }
         button {
           border: 1px solid var(--divider-color, rgba(255,255,255,0.2));
           border-radius: 10px;
@@ -277,8 +297,8 @@ class DoorbellLiveModal extends HTMLElement {
         button:hover { filter: brightness(1.15); }
         button.active { background: #c62828; border-color: #ef5350; color: white; }
         .stage {
-          position: relative;
-          min-height: 0;
+          position: absolute;
+          inset: 0;
           background: #000;
         }
         .stream-wrap { position: absolute; inset: 0; }
@@ -292,18 +312,104 @@ class DoorbellLiveModal extends HTMLElement {
           font-size: 14px;
           text-align: center;
         }
+        .top-overlay {
+          position: absolute;
+          top: 0;
+          left: 0;
+          right: 0;
+          z-index: 3;
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 18px;
+          padding: 18px 22px;
+          background: linear-gradient(180deg, rgba(4,7,12,0.78), rgba(4,7,12,0));
+          pointer-events: none;
+        }
+        .title-block { pointer-events: auto; }
+        h2 {
+          margin: 0;
+          font-size: 22px;
+          font-weight: 650;
+          letter-spacing: 0.01em;
+          text-shadow: 0 2px 10px rgba(0,0,0,0.6);
+        }
+        .live-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          margin-top: 7px;
+          padding: 3px 9px;
+          border-radius: 999px;
+          background: rgba(0,0,0,0.38);
+          font-size: 11px;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          opacity: 0.9;
+        }
+        .live-dot {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: #4caf50;
+          box-shadow: 0 0 8px rgba(76,175,80,0.8);
+        }
+        .device-controls {
+          pointer-events: auto;
+          display: flex;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+        .device-pill {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          padding: 6px 10px;
+          border-radius: 999px;
+          border: 1px solid rgba(255,255,255,0.16);
+          background: rgba(18,23,31,0.78);
+          backdrop-filter: blur(8px);
+          font-size: 13px;
+        }
+        .device-icon { font-size: 14px; opacity: 0.9; }
+        select {
+          max-width: 180px;
+          border: 0;
+          outline: 0;
+          padding: 2px 0;
+          background: transparent;
+          color: inherit;
+          font: inherit;
+          font-size: 13px;
+          cursor: pointer;
+        }
+        select option { color: #111; }
+        #close {
+          width: 32px;
+          height: 32px;
+          padding: 0;
+          border-radius: 50%;
+          font-size: 20px;
+          line-height: 1;
+          background: rgba(18,23,31,0.78);
+          backdrop-filter: blur(8px);
+        }
         .meters {
           position: absolute;
-          left: 14px;
-          right: 14px;
-          bottom: 12px;
+          left: 18px;
+          right: 18px;
+          bottom: 66px;
+          z-index: 2;
           display: grid;
           grid-template-columns: 1fr 1fr;
           gap: 12px;
           pointer-events: none;
         }
         .meter {
-          background: rgba(0,0,0,0.48);
+          background: rgba(10,14,20,0.58);
+          border: 1px solid rgba(255,255,255,0.1);
           border-radius: 10px;
           padding: 7px 9px;
           backdrop-filter: blur(5px);
@@ -319,85 +425,81 @@ class DoorbellLiveModal extends HTMLElement {
         }
         .bar { height: 5px; border-radius: 5px; background: rgba(255,255,255,0.16); overflow: hidden; }
         .fill { height: 100%; width: 0%; background: #4caf50; transition: width 80ms linear; }
-        footer {
+        .bottom-bar {
+          position: absolute;
+          left: 18px;
+          right: 18px;
+          bottom: 14px;
+          z-index: 3;
           display: flex;
-          gap: 10px;
           align-items: center;
-          flex-wrap: wrap;
-          padding: 12px 18px;
-          border-top: 1px solid var(--divider-color, rgba(255,255,255,0.12));
+          gap: 8px;
+          padding: 8px;
+          border: 1px solid rgba(255,255,255,0.12);
+          border-radius: 12px;
+          background: rgba(10,14,20,0.66);
+          backdrop-filter: blur(8px);
         }
-        .device-row {
-          display: flex;
-          gap: 12px;
-          width: 100%;
-        }
-        .device-row label {
-          display: flex;
-          flex: 1;
-          flex-direction: column;
-          gap: 4px;
-          font-size: 11px;
-          text-transform: uppercase;
-          letter-spacing: 0.06em;
-          opacity: 0.82;
-        }
-        select {
-          width: 100%;
-          box-sizing: border-box;
-          padding: 7px 9px;
+        .bottom-bar button {
+          padding: 6px 10px;
           border-radius: 8px;
-          border: 1px solid var(--divider-color, rgba(255,255,255,0.2));
-          background: var(--secondary-background-color, rgba(255,255,255,0.08));
-          color: inherit;
-          font: inherit;
+          border-color: rgba(255,255,255,0.14);
+          background: rgba(255,255,255,0.06);
           font-size: 12px;
-          text-transform: none;
-          letter-spacing: 0;
         }
-        .status { margin-left: auto; font-size: 12px; opacity: 0.8; }
+        .status { margin-left: auto; padding-right: 4px; font-size: 12px; opacity: 0.78; }
         @media (max-width: 700px) {
           .dialog { width: 100vw; height: 100vh; border-radius: 0; }
-          .meters { grid-template-columns: 1fr; }
+          .top-overlay { flex-direction: column; padding: 14px; }
+          .device-controls { justify-content: flex-start; }
+          select { max-width: 140px; }
+          .meters { bottom: 110px; grid-template-columns: 1fr; }
+          .bottom-bar { flex-wrap: wrap; }
+          .status { margin-left: 0; width: 100%; }
         }
       </style>
-      <div class="dialog" role="dialog" aria-modal="true">
-        <header>
-          <h2 id="title">Front Door</h2>
-          <button id="close">Close feed</button>
-        </header>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="title">
         <div class="stage">
           <div class="stream-wrap" id="stream"></div>
           <div class="message" id="message">Waiting for live stream…</div>
+          <div class="top-overlay">
+            <div class="title-block">
+              <h2 id="title">Front Door</h2>
+              <div class="live-chip"><span class="live-dot"></span>Live</div>
+            </div>
+            <div class="device-controls">
+              <label class="device-pill" title="Microphone">
+                <span class="device-icon" aria-hidden="true">🎙</span>
+                <select id="mic-input" title="Microphone device" aria-label="Microphone device">
+                  <option value="">Default Mic</option>
+                </select>
+              </label>
+              <label class="device-pill" title="Audio output">
+                <span class="device-icon" aria-hidden="true">🔊</span>
+                <select id="audio-output" title="Speaker device" aria-label="Speaker device">
+                  <option value="">Default Speaker</option>
+                </select>
+              </label>
+              <button id="close" title="Close feed" aria-label="Close feed">×</button>
+            </div>
+          </div>
           <div class="meters" id="meters">
             <div class="meter">
               <div class="meter-label"><span>Audio</span><span id="audio-value">0</span></div>
-              <div class="bar"><div class="fill" id="audio-meter"></div></div>
+              <div class="bar"><div class="fill" id="audio-meter-fill"></div></div>
             </div>
             <div class="meter">
               <div class="meter-label"><span>Mic</span><span id="mic-value">0</span></div>
-              <div class="bar"><div class="fill" id="mic-meter"></div></div>
+              <div class="bar"><div class="fill" id="mic-meter-fill"></div></div>
             </div>
           </div>
-        </div>
-        <footer>
-          <div class="device-row">
-            <label>Audio output
-              <select id="audio-output" title="Audio output device">
-                <option value="">Default audio output</option>
-              </select>
-            </label>
-            <label>Microphone
-              <select id="mic-input" title="Microphone device">
-                <option value="">Default microphone</option>
-              </select>
-            </label>
+          <div class="bottom-bar">
+            <button id="audio">Audio: off</button>
+            <button id="mic-meter">Mic meter: off</button>
+            <button id="talk">Talk</button>
+            <div class="status" id="status">Idle</div>
           </div>
-          <button id="audio">Audio: off</button>
-          <button id="mic-meter">Mic meter: off</button>
-          <button id="talk">Talk</button>
-          <div class="status" id="status">Idle</div>
-        </footer>
+        </div>
       </div>
     `;
 
@@ -471,8 +573,8 @@ class DoorbellLiveModal extends HTMLElement {
     if (!media?.enumerateDevices) {
       outputSelect.disabled = true;
       inputSelect.disabled = true;
-      outputSelect.innerHTML = '<option value="">Audio output selection unavailable</option>';
-      inputSelect.innerHTML = '<option value="">Microphone selection unavailable</option>';
+      outputSelect.innerHTML = '<option value="">Speaker selection unavailable</option>';
+      inputSelect.innerHTML = '<option value="">Mic selection unavailable</option>';
       return;
     }
     try {
@@ -511,13 +613,13 @@ class DoorbellLiveModal extends HTMLElement {
       outputSelect,
       (devices || []).filter((device) => device.kind === "audiooutput" && device.deviceId),
       this._audioOutputDeviceId,
-      "Default audio output"
+      "Default Speaker"
     );
     fill(
       inputSelect,
       (devices || []).filter((device) => device.kind === "audioinput" && device.deviceId),
       this._micInputDeviceId,
-      "Default microphone"
+      "Default Mic"
     );
   }
 
@@ -535,19 +637,19 @@ class DoorbellLiveModal extends HTMLElement {
 
   async _selectAudioOutput(deviceId) {
     this._audioOutputDeviceId = deviceId || "";
-    dlSaveSetting(DL_AUDIO_OUTPUT_KEY, this._audioOutputDeviceId);
+    dlSaveSetting(this._audioOutputKey, this._audioOutputDeviceId);
     if (await this._applyAudioOutput()) {
-      this._setStatus(this._audioOutputDeviceId ? "Audio output changed" : "Default audio output");
+      this._setStatus(this._audioOutputDeviceId ? "Speaker changed" : "Default Speaker");
     }
   }
 
   async _selectMicInput(deviceId) {
     this._micInputDeviceId = deviceId || "";
-    dlSaveSetting(DL_MIC_INPUT_KEY, this._micInputDeviceId);
+    dlSaveSetting(this._micInputKey, this._micInputDeviceId);
     const meterWasActive = Boolean(this._micMeterTimer);
     const talkWasActive = Boolean(this._talkSessionId);
     if (!meterWasActive && !talkWasActive) {
-      this._setStatus(this._micInputDeviceId ? "Microphone selected" : "Default microphone");
+      this._setStatus(this._micInputDeviceId ? "Mic selected" : "Default Mic");
       return;
     }
     try {
@@ -787,7 +889,7 @@ class DoorbellLiveModal extends HTMLElement {
 
   _setMeter(which, value) {
     const level = Math.max(0, Math.min(1, value * 2.6));
-    const fill = this.shadowRoot.querySelector(`#${which}-meter`);
+    const fill = this.shadowRoot.querySelector(`#${which}-meter-fill`);
     const text = this.shadowRoot.querySelector(`#${which}-value`);
     if (fill) fill.style.width = `${Math.round(level * 100)}%`;
     if (text) text.textContent = String(Math.round(level * 100));

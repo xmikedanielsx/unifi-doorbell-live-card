@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.4
+
+- Scope saved mic and speaker choices to the registered client/device so each browser keeps its own settings.
+- Restyle the modal with a full-bleed stream, title and `Live` badge, top-right mic/speaker pills, and a compact bottom control bar.
+- Fix duplicate meter/control IDs that prevented the mic meter button from receiving its click handler.
+
 ## 1.1.3
 
 - Add audio output and microphone selectors to the doorbell modal.
