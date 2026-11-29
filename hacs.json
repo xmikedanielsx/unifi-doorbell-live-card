@@ -1,0 +1,5 @@
+{
+  "name": "UniFi Protect Doorbell Live Card",
+  "filename": "doorbell-live-card.js",
+  "homeassistant": "2026.8.0"
+}
