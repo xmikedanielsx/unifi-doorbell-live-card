@@ -375,7 +375,7 @@ class DoorbellLiveModal extends HTMLElement {
   }
 
   open() {
-    this.style.display = "block";
+    this.style.display = "flex";
     document.body.style.overflow = "hidden";
     this._mountStream();
     this._audioMeterAttempts = 0;
@@ -979,7 +979,7 @@ class DoorbellLiveModal extends HTMLElement {
     if (this._audioMeterRetry) clearTimeout(this._audioMeterRetry);
     this._audioMeterRetry = setTimeout(() => {
       this._audioMeterRetry = null;
-      if (this.style.display === "block" && this._streamEl) this._startAudioMeter();
+      if (this.style.display !== "none" && this._streamEl) this._startAudioMeter();
     }, 400);
   }
 

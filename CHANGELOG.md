@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- Fixed the opened modal being pinned to the upper left: the overlay now uses flex centering, so the video dialog is centered in the viewport.
+
 ## 1.2.0
 
 - Added browser playback for the integration's uploaded target-sound MP3 on allowlisted auto-open targets.
