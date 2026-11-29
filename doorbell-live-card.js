@@ -73,7 +73,11 @@ function dlFindVideo(root) {
 // A modal appended to <body> is outside that provider tree, so place it inside
 // <home-assistant> instead. Fall back to <body> for older/embedded frontends.
 function dlModalHost() {
-  return document.querySelector("home-assistant") || document.body;
+  const ha = document.querySelector("home-assistant");
+  // The app root owns the Lit contexts. Its shadow root both inherits those
+  // contexts and actually renders children (light-DOM children do not).
+  if (ha?.shadowRoot) return ha.shadowRoot;
+  return ha || document.body;
 }
 
 // On newer frontends ha-camera-stream only fetches capabilities during its
