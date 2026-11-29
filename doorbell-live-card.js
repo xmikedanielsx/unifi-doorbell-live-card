@@ -167,7 +167,6 @@ class DoorbellLiveModal extends HTMLElement {
     this._videoEl = null;
     this._audioContext = null;
     this._audioAnalyser = null;
-    this._audioGain = null;
     this._audioMeterTimer = null;
     this._micStream = null;
     this._micContext = null;
@@ -225,6 +224,27 @@ class DoorbellLiveModal extends HTMLElement {
     dlPrimeCameraStream(this._streamEl);
   }
 
+  // Opening from the preview always enables doorbell audio and leaves the mic
+  // off until the user explicitly presses Talk or the mic meter.
+  prepareCardOpen() {
+    this._audioMuted = false;
+    const audioButton = this.shadowRoot.querySelector("#audio");
+    if (audioButton) {
+      audioButton.textContent = "Audio: on";
+      audioButton.classList.add("active");
+    }
+    if (this._streamEl) this._streamEl.muted = false;
+    if (this._videoEl) this._videoEl.muted = false;
+    if (this._talkSessionId) this._stopTalk({ sendStop: true });
+    this._stopMicMeter();
+    this._stopMicStream();
+    const micButton = this.shadowRoot.querySelector("#mic-meter");
+    if (micButton) {
+      micButton.textContent = "Mic meter: off";
+      micButton.classList.remove("active");
+    }
+  }
+
   open() {
     this.style.display = "block";
     document.body.style.overflow = "hidden";
@@ -238,6 +258,7 @@ class DoorbellLiveModal extends HTMLElement {
   close() {
     this._stopTalk({ sendStop: true });
     this._stopMicMeter();
+    this._stopMicStream();
     this._stopAudioMeter();
     if (this._streamEl) {
       this._streamEl.remove();
@@ -679,9 +700,6 @@ class DoorbellLiveModal extends HTMLElement {
     button.classList.toggle("active", !this._audioMuted);
     if (this._streamEl) this._streamEl.muted = this._audioMuted;
     if (this._videoEl) this._videoEl.muted = this._audioMuted;
-    if (this._audioGain && this._audioContext) {
-      this._audioGain.gain.setTargetAtTime(this._audioMuted ? 0 : 1, this._audioContext.currentTime, 0.02);
-    }
     this._setStatus(this._audioMuted ? "Audio off" : "Audio on");
   }
 
@@ -701,11 +719,7 @@ class DoorbellLiveModal extends HTMLElement {
       const source = this._audioContext.createMediaStreamSource(media);
       this._audioAnalyser = this._audioContext.createAnalyser();
       this._audioAnalyser.fftSize = 512;
-      this._audioGain = this._audioContext.createGain();
-      this._audioGain.gain.value = this._audioMuted ? 0 : 1;
       source.connect(this._audioAnalyser);
-      this._audioAnalyser.connect(this._audioGain);
-      this._audioGain.connect(this._audioContext.destination);
 
       const data = new Uint8Array(this._audioAnalyser.frequencyBinCount);
       this._audioMeterTimer = setInterval(() => {
@@ -726,7 +740,6 @@ class DoorbellLiveModal extends HTMLElement {
     if (this._audioMeterTimer) clearInterval(this._audioMeterTimer);
     this._audioMeterTimer = null;
     this._audioAnalyser = null;
-    this._audioGain = null;
     this._audioContext?.close?.().catch(() => {});
     this._audioContext = null;
   }
@@ -950,6 +963,12 @@ class DoorbellLiveCard extends HTMLElement {
     const first = !this._hass;
     this._hass = hass;
     if (first) this._connect();
+    this._mountPreview();
+    if (this._previewEl) {
+      this._previewEl.hass = hass;
+      this._previewEl.stateObj = hass.states?.[this._config.camera_entity];
+      dlPrimeCameraStream(this._previewEl);
+    }
     window.doorbellLiveModal?.updateHass(hass);
   }
 
@@ -963,11 +982,29 @@ class DoorbellLiveCard extends HTMLElement {
   }
 
   getCardSize() {
-    return 2;
+    return 4;
   }
 
   getGridOptions() {
-    return { columns: 6, rows: 2 };
+    return { columns: 6, rows: 4 };
+  }
+
+  _mountPreview() {
+    if (!this._hass || !this.shadowRoot || this._previewEl) return;
+    const preview = this.shadowRoot.querySelector("#preview");
+    if (!preview) return;
+    if (!customElements.get("ha-camera-stream")) {
+      setTimeout(() => this._mountPreview(), 250);
+      return;
+    }
+    const stream = document.createElement("ha-camera-stream");
+    stream.hass = this._hass;
+    stream.stateObj = this._hass.states?.[this._config.camera_entity];
+    stream.muted = true;
+    stream.controls = false;
+    preview.appendChild(stream);
+    this._previewEl = stream;
+    dlPrimeCameraStream(stream);
   }
 
   async _connect() {
@@ -1033,6 +1070,9 @@ class DoorbellLiveCard extends HTMLElement {
   _open(reason) {
     window.doorbellLiveModal?.configure(window.doorbellLiveModal._card || this, this._hass, this._config);
     window.doorbellLiveModal._card = this;
+    if (reason === "preview" || reason === "manual") {
+      window.doorbellLiveModal?.prepareCardOpen();
+    }
     window.doorbellLiveModal.open();
     this._setStatus(`Opened by ${reason}`);
   }
@@ -1053,23 +1093,46 @@ class DoorbellLiveCard extends HTMLElement {
     if (!this._config.camera_entity) return;
     this.shadowRoot.innerHTML = `
       <style>
-        ha-card { padding: 14px 16px; }
-        .row { display: flex; align-items: center; gap: 12px; }
-        .dot { width: 10px; height: 10px; border-radius: 50%; background: #4caf50; box-shadow: 0 0 10px #4caf50; }
-        .title { font-weight: 600; font-size: 15px; }
+        ha-card { position: relative; overflow: hidden; cursor: pointer; }
+        .preview {
+          position: relative;
+          width: 100%;
+          aspect-ratio: 16 / 9;
+          background: #000;
+          pointer-events: none;
+        }
+        .preview > * { width: 100%; height: 100%; }
+        .overlay {
+          position: absolute;
+          inset: auto 0 0 0;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 18px 14px 10px;
+          background: linear-gradient(0deg, rgba(4,7,12,0.8), rgba(4,7,12,0));
+          pointer-events: none;
+        }
+        .dot { width: 9px; height: 9px; border-radius: 50%; background: #4caf50; box-shadow: 0 0 10px #4caf50; }
+        .title { font-weight: 600; font-size: 15px; text-shadow: 0 2px 8px rgba(0,0,0,0.65); }
+        .tap { font-size: 11px; opacity: 0.75; }
         .status { margin-left: auto; font-size: 11px; opacity: 0.72; }
-        button { margin-top: 10px; width: 100%; }
+        @media (max-width: 500px) {
+          .tap { display: none; }
+        }
       </style>
       <ha-card>
-        <div class="row">
+        <div class="preview" id="preview"></div>
+        <div class="overlay">
           <div class="dot"></div>
-          <div class="title">${this._config.title || "Doorbell"}</div>
+          <div class="title">${dlEscapeHtml(this._config.title || "Doorbell")}</div>
+          <div class="tap">Tap to open</div>
           <div class="status" id="card-status">Ready</div>
         </div>
-        <button>Open doorbell</button>
       </ha-card>
     `;
-    this.shadowRoot.querySelector("button").addEventListener("click", () => this._open("manual"));
+    this._previewEl = null;
+    this.shadowRoot.querySelector("ha-card").addEventListener("click", () => this._open("preview"));
+    this._mountPreview();
   }
 }
 
@@ -1134,7 +1197,7 @@ if (!customElements.get("doorbell-live-card-editor")) {
   window.customCards.push({
     type: "doorbell-live-card",
     name: "Doorbell Live Card",
-    description: "HA-hosted live doorbell modal with talkback and meters.",
+    description: "HA-hosted inline doorbell video with a tap-to-open talkback modal.",
     preview: false,
   });
 }

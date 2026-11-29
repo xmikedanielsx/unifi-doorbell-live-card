@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.5
+
+- Show a muted live camera preview directly on the dashboard card.
+- Tap the preview to open the modal with audio on and the mic off.
+- Stop the mic stream when the modal closes.
+- Avoid routing the captured audio meter back to the speakers, which could double the doorbell audio.
+
 ## 1.1.4
 
 - Scope saved mic and speaker choices to the registered client/device so each browser keeps its own settings.

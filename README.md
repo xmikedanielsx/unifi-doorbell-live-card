@@ -4,7 +4,8 @@ Lovelace card for the [UniFi Protect Doorbell Live](https://github.com/xmikedani
 
 Features:
 
-- doorbell modal at roughly `80vw x 80vh`
+- inline 16:9 live video preview on the dashboard card
+- tap the preview to open a `92vw x 86vh` modal with audio on and the mic off
 - notification deep links with `?doorbell=1` (`?ring=1` alias retained)
 - auto-open only on explicitly registered client IDs
 - Home Assistant camera stream with audio when available
@@ -52,10 +53,10 @@ The integration repository is required for WebSocket commands, talkback, and cli
 
 Microphone and speaker selection is available in the doorbell modal. Choices are saved in that browser/device's local storage, so a kitchen tablet, a MacBook browser, and other registered clients keep separate settings. Storage keys are scoped by `target_id` (or the Browser Mod browser ID when `target_id` is absent), and device lists refresh automatically when devices are connected or removed.
 
-The modal uses a full-bleed stream with the camera title, `Live` badge, mic selector, and speaker selector overlaid at the top. Talkback, audio, meter, and status controls sit in a compact bottom bar.
+The modal uses a full-bleed stream with the camera title, `Live` badge, mic selector, and speaker selector overlaid at the top. Talkback, audio, meter, and status controls sit in a compact bottom bar. Tapping the inline preview always opens that modal with audio on and the mic off; `default_muted` still applies to opens triggered by doorbell events or notification links.
 
 ## Compatibility
 
-Use card release `v1.1.4` or newer with integration release `v1.1.0` or newer. Audio device switching requires a browser that supports `enumerateDevices()`, `getUserMedia()`, and `HTMLMediaElement.setSinkId()`.
+Use card release `v1.1.5` or newer with integration release `v1.1.0` or newer. Audio device switching requires a browser that supports `enumerateDevices()`, `getUserMedia()`, and `HTMLMediaElement.setSinkId()`.
 
 See [CHANGELOG.md](CHANGELOG.md).
