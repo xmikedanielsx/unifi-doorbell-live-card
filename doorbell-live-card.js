@@ -1374,47 +1374,58 @@ class DoorbellLiveCard extends HTMLElement {
       // Registration is retried on page reload.
     }
 
-    if (this._hass?.connection?.subscribeEvents) {
-      const unsubs = [];
-      unsubs.push(
-        await this._hass.connection.subscribeEvents(
-          (event) => this._handleUniFiDoorbell(event.data || {}),
-          DL_EVENT
-        )
-      );
-      unsubs.push(
-        await this._hass.connection.subscribeEvents(
-          (event) => this._handleTalkState(event.data || {}),
-          DL_TALK_STATE
-        )
-      );
-      this._subscribed = () => unsubs.forEach((unsub) => unsub?.());
-    }
+    // URL arguments are handled before event subscriptions. Home Assistant
+    // only lets admins subscribe to custom events, so a non-admin tablet
+    // would otherwise never reach this code when Browser Mod pushes it here.
+    this._handleUrlQuery();
 
-    if (!this._queryHandled) {
-      this._queryHandled = true;
-      const params = new URLSearchParams(window.location.search);
-      const ring = params.get("ring") === "1";
-      const doorbell = params.get("doorbell");
-      // A Browser Mod automation can target one card on a multi-doorbell
-      // dashboard by adding entry_id and/or camera_entity to the URL.
-      const entryFilter =
-        params.get("entry_id") ||
-        (doorbell && doorbell !== "1" ? doorbell : "");
-      const cameraFilter = params.get("camera_entity") || "";
-      // Browser Mod pushes use auto_return=1 so the modal times out and the
-      // browser returns to the dashboard it came from. Notification taps do not.
-      const autoReturn = params.get("auto_return") === "1";
-      const autoReturnSeconds = dlAutoReturnSeconds(
-        this._localConfig.auto_open_return_seconds,
-        this._config.auto_open_return_seconds,
-      );
-      if (ring || (doorbell && doorbell !== "0")) {
-        setTimeout(
-          () => this._open("notification", { entryFilter, cameraFilter, autoReturn, autoReturnSeconds, autoReturnNoPush: autoReturn }),
-          80,
+    if (this._hass?.connection?.subscribeEvents) {
+      try {
+        const unsubs = [];
+        unsubs.push(
+          await this._hass.connection.subscribeEvents(
+            (event) => this._handleUniFiDoorbell(event.data || {}),
+            DL_EVENT
+          )
         );
+        unsubs.push(
+          await this._hass.connection.subscribeEvents(
+            (event) => this._handleTalkState(event.data || {}),
+            DL_TALK_STATE
+          )
+        );
+        this._subscribed = () => unsubs.forEach((unsub) => unsub?.());
+      } catch (_err) {
+        // Non-admin users cannot subscribe to custom events. Browser Mod URL
+        // pushes and manual/notification opens still work without them.
       }
+    }
+  }
+
+  _handleUrlQuery() {
+    if (this._queryHandled) return;
+    this._queryHandled = true;
+    const params = new URLSearchParams(window.location.search);
+    const ring = params.get("ring") === "1";
+    const doorbell = params.get("doorbell");
+    // A Browser Mod automation can target one card on a multi-doorbell
+    // dashboard by adding entry_id and/or camera_entity to the URL.
+    const entryFilter =
+      params.get("entry_id") ||
+      (doorbell && doorbell !== "1" ? doorbell : "");
+    const cameraFilter = params.get("camera_entity") || "";
+    // Browser Mod pushes use auto_return=1 so the modal times out and the
+    // browser returns to the dashboard it came from. Notification taps do not.
+    const autoReturn = params.get("auto_return") === "1";
+    const autoReturnSeconds = dlAutoReturnSeconds(
+      this._localConfig.auto_open_return_seconds,
+      this._config.auto_open_return_seconds,
+    );
+    if (ring || (doorbell && doorbell !== "0")) {
+      setTimeout(
+        () => this._open("notification", { entryFilter, cameraFilter, autoReturn, autoReturnSeconds, autoReturnNoPush: autoReturn }),
+        80,
+      );
     }
   }
 

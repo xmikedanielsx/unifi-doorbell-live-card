@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.9
+
+- URL arguments (`doorbell`, `entry_id`, `camera_entity`, `auto_return`) are now handled before event subscriptions, so Browser Mod push opens the modal on non-admin browsers too.
+- Custom-event subscription failures no longer stop URL opens or manual previews.
+
 ## 1.2.8
 
 - Documented current Browser Mod registration: the Register switch is admin-only, so non-admin target users need temporary Auto-register or a temporary admin login.

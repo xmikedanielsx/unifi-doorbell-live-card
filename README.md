@@ -72,6 +72,8 @@ Create one dashboard named **UniFi Doorbells** with URL path `/unifi-doorbells` 
 
 Browser Mod is only required for this no-tap push behavior. Install it from HACS. In current Browser Mod versions the **Register** switch in `/browser-mod` is available only to admin users. If the target device signs in with a non-admin user, open the Browser Mod integration settings as an admin and turn on **Auto-register**, then reload the target browser once. It will register itself without an admin login, and you can turn Auto-register off again afterward. The alternative is to temporarily sign in as admin on the target browser, enable **Register**, and then sign back in with the normal user. Find the resulting device under **Settings → Devices & services → Browser Mod** and use it as `browser_id` below. You can target several registered browsers by listing several device IDs.
 
+Home Assistant only lets admin users subscribe to custom events. A non-admin tablet therefore cannot auto-open directly from a card sitting on its current dashboard, but the Browser Mod URL push below still works: the URL arguments open the matching card's modal without needing that event subscription.
+
 ```yaml
 alias: Doorbell - push to auto dashboard
 trigger:
