@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.7
+
+- Keep native microphone and speaker dropdown options readable in dark themes by giving the option list an explicit light background and dark text.
+
 ## 1.1.6
 
 - Keep modal text, selectors, buttons, and status readable in both light and dark Home Assistant themes.

@@ -57,6 +57,6 @@ The modal uses a full-bleed stream with the camera title, `Live` badge, mic sele
 
 ## Compatibility
 
-Use card release `v1.1.6` or newer with integration release `v1.1.0` or newer. Audio device switching requires a browser that supports `enumerateDevices()`, `getUserMedia()`, and `HTMLMediaElement.setSinkId()`.
+Use card release `v1.1.7` or newer with integration release `v1.1.0` or newer. Audio device switching requires a browser that supports `enumerateDevices()`, `getUserMedia()`, and `HTMLMediaElement.setSinkId()`.
 
 See [CHANGELOG.md](CHANGELOG.md).

@@ -411,7 +411,8 @@ class DoorbellLiveModal extends HTMLElement {
           font-size: 13px;
           cursor: pointer;
         }
-        select option { color: #111; }
+        select option { color: #111; background: #fff; }
+        select option:checked { color: #fff; background: #e03131; }
         #close {
           width: 38px;
           height: 38px;
