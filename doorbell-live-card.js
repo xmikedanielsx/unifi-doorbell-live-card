@@ -69,6 +69,40 @@ function dlFindVideo(root) {
   return null;
 }
 
+// HA 2026.8+ camera stream components consume Lit contexts from the app root.
+// A modal appended to <body> is outside that provider tree, so place it inside
+// <home-assistant> instead. Fall back to <body> for older/embedded frontends.
+function dlModalHost() {
+  return document.querySelector("home-assistant") || document.body;
+}
+
+// On newer frontends ha-camera-stream only fetches capabilities during its
+// first update. If contexts arrive after that first render (or the stream was
+// mounted outside the provider tree), retry explicitly after contexts settle.
+function dlPrimeCameraStream(stream) {
+  if (!stream || stream._dlPrimed) return;
+  const hasContexts = stream._api && stream._connection && stream._config;
+  if (!hasContexts) {
+    setTimeout(() => dlPrimeCameraStream(stream), 80);
+    return;
+  }
+  stream._dlPrimed = true;
+  Promise.resolve()
+    .then(async () => {
+      if (typeof stream._getCapabilities === "function" && !stream._capabilities) {
+        await stream._getCapabilities();
+      }
+      if (typeof stream._getPosterUrl === "function" && stream.stateObj) {
+        await stream._getPosterUrl();
+      }
+      stream.requestUpdate?.("_capabilities");
+      stream.requestUpdate?.("_posterUrl");
+    })
+    .catch(() => {
+      stream._dlPrimed = false;
+    });
+}
+
 class DoorbellLiveModal extends HTMLElement {
   constructor() {
     super();
@@ -117,6 +151,7 @@ class DoorbellLiveModal extends HTMLElement {
     const entity = this._config.camera_entity;
     this._streamEl.hass = hass;
     this._streamEl.stateObj = hass.states?.[entity];
+    dlPrimeCameraStream(this._streamEl);
   }
 
   open() {
@@ -135,6 +170,7 @@ class DoorbellLiveModal extends HTMLElement {
       this._streamEl.remove();
       this._streamEl = null;
     }
+    this._videoEl = null;
     this.style.display = "none";
     document.body.style.overflow = "";
     this._removeQueryFlag();
@@ -309,18 +345,29 @@ class DoorbellLiveModal extends HTMLElement {
     stream.stateObj = this._hass.states?.[entity];
     stream.muted = this._audioMuted;
     stream.controls = true;
-    stream.getAttribute("controls");
     wrap.appendChild(stream);
     this._streamEl = stream;
+    dlPrimeCameraStream(stream);
 
+    let attempts = 0;
     const startMeter = () => {
-      this._videoEl = dlFindVideo(this._streamEl?.shadowRoot || this._streamEl);
-      if (this._videoEl) {
+      if (this._streamEl !== stream) return;
+      const video = dlFindVideo(stream.shadowRoot || stream);
+      if (video) {
+        this._videoEl = video;
+        video.muted = this._audioMuted;
+        video.controls = true;
+        video.play?.().catch(() => {});
         message.style.display = "none";
         this._startAudioMeter();
-      } else {
-        setTimeout(startMeter, 250);
+        return;
       }
+      attempts += 1;
+      if (attempts > 60) {
+        message.textContent = "Live stream is unavailable for this camera.";
+        return;
+      }
+      setTimeout(startMeter, 250);
     };
     setTimeout(startMeter, 250);
   }
@@ -331,6 +378,7 @@ class DoorbellLiveModal extends HTMLElement {
     button.textContent = this._audioMuted ? "Audio: off" : "Audio: on";
     button.classList.toggle("active", !this._audioMuted);
     if (this._streamEl) this._streamEl.muted = this._audioMuted;
+    if (this._videoEl) this._videoEl.muted = this._audioMuted;
     if (this._audioGain && this._audioContext) {
       this._audioGain.gain.setTargetAtTime(this._audioMuted ? 0 : 1, this._audioContext.currentTime, 0.02);
     }
@@ -562,7 +610,7 @@ if (!customElements.get("doorbell-live-modal")) {
 
 if (!window.doorbellLiveModal) {
   window.doorbellLiveModal = document.createElement("doorbell-live-modal");
-  document.body.appendChild(window.doorbellLiveModal);
+  dlModalHost().appendChild(window.doorbellLiveModal);
 }
 
 class DoorbellLiveCard extends HTMLElement {
